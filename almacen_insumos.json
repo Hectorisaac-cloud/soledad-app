@@ -6476,6 +6476,38 @@
       "tipo_insumo": "Consumible",
       "id": "c425ae87f2",
       "registrado": "2026-11-30 15:45"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-27",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 7.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "c4d073892c",
+      "registrado": "2026-11-30 15:58"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-27",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-hidraulico",
+      "insumo": "Aceite Hidraulico",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "83c96ba017",
+      "registrado": "2026-11-30 15:58"
     }
   ]
 }
