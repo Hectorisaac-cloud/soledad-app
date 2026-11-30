@@ -6748,6 +6748,22 @@
       "tipo_insumo": "Consumible",
       "id": "45ed22311c",
       "registrado": "2026-11-30 16:52"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-27",
+      "secuencia": "Act. 5",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PSN",
+      "insumo_id": "aceite-hidraulico",
+      "insumo": "Aceite Hidraulico",
+      "cantidad": 9.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "825fe45451",
+      "registrado": "2026-11-30 16:54"
     }
   ]
 }
