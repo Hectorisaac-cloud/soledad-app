@@ -3405,6 +3405,14 @@ evidencia_fotografica_octubre/mecanico 4/20-11-2026/07/06_337_3079.jpg
 evidencia_fotografica_octubre/mecanico 4/20-11-2026/07/07_337_3081.jpg
 evidencia_fotografica_octubre/mecanico 4/20-11-2026/07/08_337_3085.jpg
 evidencia_fotografica_octubre/mecanico 4/20-11-2026/07/09_337_3087.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/01_337_3433.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/02_337_3436.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/03_337_3437.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/04_337_3438.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/05_337_3439.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/06_337_3447.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/07_337_3448.jpg
+evidencia_fotografica_octubre/mecanico 4/26-11-2026/04/08_337_3451.jpg
 evidencia_fotografica_octubre/mecanico 4/30-10-2026/01/01_129_0810.jpg
 evidencia_fotografica_octubre/mecanico 4/30-10-2026/01/02_129_0811.jpg
 evidencia_fotografica_octubre/mecanico 4/30-10-2026/01/03_129_0812.jpg
@@ -3975,6 +3983,15 @@ evidencia_fotografica_octubre/soldadura/20-10-2026/02/06_123_9955.jpg
 evidencia_fotografica_octubre/soldadura/20-10-2026/02/07_123_9956.jpg
 evidencia_fotografica_octubre/soldadura/20-10-2026/02/08_123_9957.jpg
 evidencia_fotografica_octubre/soldadura/20-10-2026/02/09_123_9960.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/01_124_2613.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/02_124_2615.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/03_124_2620.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/04_124_2626.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/05_124_2627.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/06_124_2628.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/07_124_2634.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/08_124_2643.jpg
+evidencia_fotografica_octubre/soldadura/26-11-2026/02/09_124_2650.jpg
 evidencias/2026-10-23_Act10_171857/foto_1.jpg
 evidencias/2026-10-23_Act10_171857/foto_2.jpg
 evidencias/2026-10-23_Act10_171857/foto_3.jpg
