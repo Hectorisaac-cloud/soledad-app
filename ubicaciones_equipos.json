@@ -5000,6 +5000,19 @@
       "notas": "",
       "actualizado": "",
       "aliases": []
+    },
+    "PSN311": {
+      "id": "PSN311",
+      "nombre": "PSN311",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": []
     }
   },
   "cambios_equipo": [
