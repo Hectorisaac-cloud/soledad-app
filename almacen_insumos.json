@@ -6988,6 +6988,22 @@
       "tipo_insumo": "Consumible",
       "id": "f47d46e15a",
       "registrado": "2026-12-01 15:51"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-30",
+      "secuencia": "Act. 4",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "3b3780e568",
+      "registrado": "2026-12-01 16:04"
     }
   ]
 }

@@ -4987,6 +4987,19 @@
       "notas": "",
       "actualizado": "",
       "aliases": []
+    },
+    "PSN338": {
+      "id": "PSN338",
+      "nombre": "PSN338",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": []
     }
   },
   "cambios_equipo": [
