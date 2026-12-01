@@ -6940,6 +6940,22 @@
       "tipo_insumo": "Consumible",
       "id": "d878aa4322",
       "registrado": "2026-12-01 15:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-30",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-hidraulico",
+      "insumo": "Aceite Hidraulico",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "601a65aa1d",
+      "registrado": "2026-12-01 15:45"
     }
   ]
 }
