@@ -7088,6 +7088,22 @@
       "tipo_insumo": "Consumible",
       "id": "4cb695a95d",
       "registrado": "2026-12-01 16:21"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-11-30",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "banda-c-112",
+      "insumo": "Banda C-112",
+      "cantidad": 2.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "b11e3e690d",
+      "registrado": "2026-12-01 16:23"
     }
   ]
 }
