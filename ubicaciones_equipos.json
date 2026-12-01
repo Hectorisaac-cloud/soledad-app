@@ -4974,6 +4974,19 @@
       "notas": "",
       "actualizado": "",
       "aliases": []
+    },
+    "PSN296": {
+      "id": "PSN296",
+      "nombre": "PSN296",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": []
     }
   },
   "cambios_equipo": [
