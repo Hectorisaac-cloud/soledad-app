@@ -7312,6 +7312,38 @@
       "tipo_insumo": "Consumible",
       "id": "1d48980e46",
       "registrado": "2026-12-02 15:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-01",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "e088918c7a",
+      "registrado": "2026-12-02 15:12"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-01",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "banda-c-112",
+      "insumo": "Banda C-112",
+      "cantidad": 2.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "32d3e8b492",
+      "registrado": "2026-12-02 15:12"
     }
   ]
 }
