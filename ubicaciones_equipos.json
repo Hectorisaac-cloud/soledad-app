@@ -5013,6 +5013,19 @@
       "notas": "",
       "actualizado": "",
       "aliases": []
+    },
+    "PS496": {
+      "id": "PS496",
+      "nombre": "PS496",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": []
     }
   },
   "cambios_equipo": [
