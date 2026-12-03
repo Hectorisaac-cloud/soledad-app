@@ -7666,6 +7666,24 @@
       "tipo_insumo": "Consumible",
       "id": "572b4290fc",
       "registrado": "2026-12-03 15:59"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-02",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PS Soledad",
+      "insumo_id": "alternador",
+      "insumo": "Alternador",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "78dc25e040",
+      "registrado": "2026-12-03 16:52"
     }
   ]
 }
