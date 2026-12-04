@@ -7846,6 +7846,22 @@
       "tipo_insumo": "Consumible",
       "id": "6c51ae2414",
       "registrado": "2026-12-03 18:18"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-03",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Instrumentos",
+      "sector": "MOD I",
+      "insumo_id": "otros",
+      "insumo": "1 FOCO LED OPS",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "98cd413a44",
+      "registrado": "2026-12-04 15:22"
     }
   ]
 }
