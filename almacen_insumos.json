@@ -7990,6 +7990,22 @@
       "tipo_insumo": "Consumible",
       "id": "5f6f567598",
       "registrado": "2026-12-04 15:52"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-03",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PSN",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "ee6c873ba0",
+      "registrado": "2026-12-04 16:13"
     }
   ]
 }
