@@ -91,6 +91,20 @@
       ],
       "ubicacion": "BPB",
       "especialidad": "instrumentos"
+    },
+    "instrumentos__bsni": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Instto 2026 (BSN).xlsx",
+          "ruta": "database/entrada_datos/2026/12/instrumentos__bsni/Programa de Mantto Instto 2026 (BSN).xlsx",
+          "actualizado": "2026-12-07T21:30:43",
+          "actividades": 24,
+          "nota": "24 actividad(es) de Diciembre 2026 listas para BSNI.",
+          "ubicacion": "BSNI"
+        }
+      ],
+      "ubicacion": "BSNI",
+      "especialidad": "instrumentos"
     }
   }
 }
