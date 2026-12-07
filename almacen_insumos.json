@@ -206,6 +206,15 @@
       "tipo": "Consumible",
       "precargado": false,
       "activo": true
+    },
+    {
+      "id": "producto-quimico-h2s",
+      "nombre": "PRODUCTO QUIMICO H2S",
+      "unidad": "L",
+      "columna_excel": "",
+      "tipo": "Consumible",
+      "precargado": false,
+      "activo": true
     }
   ],
   "movimientos": [
