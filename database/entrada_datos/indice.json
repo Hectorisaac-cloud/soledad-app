@@ -63,6 +63,20 @@
       ],
       "ubicacion": "MOD IV",
       "especialidad": "instrumentos"
+    },
+    "instrumentos__mod_i": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Instto 2026 (MOD1).xlsx",
+          "ruta": "database/entrada_datos/2026/12/instrumentos__mod_i/Programa de Mantto Instto 2026 (MOD1).xlsx",
+          "actualizado": "2026-12-07T21:29:31",
+          "actividades": 2,
+          "nota": "2 actividad(es) de Diciembre 2026 listas para MOD I.",
+          "ubicacion": "MOD I"
+        }
+      ],
+      "ubicacion": "MOD I",
+      "especialidad": "instrumentos"
     }
   }
 }
