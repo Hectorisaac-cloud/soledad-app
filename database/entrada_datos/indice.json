@@ -77,6 +77,20 @@
       ],
       "ubicacion": "MOD I",
       "especialidad": "instrumentos"
+    },
+    "instrumentos__bpb": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Instto 2026 (BSPB).xlsx",
+          "ruta": "database/entrada_datos/2026/12/instrumentos__bpb/Programa de Mantto Instto 2026 (BSPB).xlsx",
+          "actualizado": "2026-12-07T21:29:59",
+          "actividades": 22,
+          "nota": "22 actividad(es) de Diciembre 2026 listas para BPB.",
+          "ubicacion": "BPB"
+        }
+      ],
+      "ubicacion": "BPB",
+      "especialidad": "instrumentos"
     }
   }
 }
