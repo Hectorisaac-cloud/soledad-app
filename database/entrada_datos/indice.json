@@ -37,6 +37,18 @@
           "ubicacion": ""
         }
       ]
+    },
+    "ubm_norte": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto UBM 2026 (N).xlsx",
+          "ruta": "database/entrada_datos/2026/12/ubm_norte/Programa de Mantto UBM 2026 (N).xlsx",
+          "actualizado": "2026-12-07T21:19:24",
+          "actividades": 76,
+          "nota": "76 actividad(es) de Diciembre 2026 listas en esta tarjeta.",
+          "ubicacion": ""
+        }
+      ]
     }
   }
 }
