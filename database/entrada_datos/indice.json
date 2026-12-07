@@ -49,6 +49,20 @@
           "ubicacion": ""
         }
       ]
+    },
+    "instrumentos__mod_iv": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Instto 2026 (MDIV).xlsx",
+          "ruta": "database/entrada_datos/2026/12/instrumentos__mod_iv/Programa de Mantto Instto 2026 (MDIV).xlsx",
+          "actualizado": "2026-12-07T21:29:00",
+          "actividades": 12,
+          "nota": "12 actividad(es) de Diciembre 2026 listas para MOD IV.",
+          "ubicacion": "MOD IV"
+        }
+      ],
+      "ubicacion": "MOD IV",
+      "especialidad": "instrumentos"
     }
   }
 }
