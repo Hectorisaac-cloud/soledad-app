@@ -5039,6 +5039,19 @@
       "notas": "",
       "actualizado": "",
       "aliases": []
+    },
+    "PPB286": {
+      "id": "PPB286",
+      "nombre": "PPB286",
+      "zona_id": "palo-blanco",
+      "prefijo": "PPB",
+      "sector": "Palo Blanco (PB)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": []
     }
   },
   "cambios_equipo": [
