@@ -8118,6 +8118,54 @@
       "tipo_insumo": "Consumible",
       "id": "4c0e00c371",
       "registrado": "2026-12-07 15:43"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-04",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 16.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "86255cefe2",
+      "registrado": "2026-12-07 15:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-04",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "grasa",
+      "insumo": "Grasa",
+      "cantidad": 0.2,
+      "unidad": "Kg",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "21be6329f6",
+      "registrado": "2026-12-07 15:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-04",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "filtro-de-aceite",
+      "insumo": "Filtro de aceite",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "a3b6672c5a",
+      "registrado": "2026-12-07 15:46"
     }
   ]
 }
