@@ -8881,6 +8881,22 @@
       "tipo_insumo": "Consumible",
       "id": "b29b16a213",
       "registrado": "2026-12-08 17:35"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-07",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Mecanico 3",
+      "sector": "ECSII",
+      "insumo_id": "aceite-hidraulico",
+      "insumo": "Aceite Hidraulico",
+      "cantidad": 80.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "86d1ef48a8",
+      "registrado": "2026-12-08 17:42"
     }
   ]
 }
