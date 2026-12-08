@@ -18757,18 +18757,34 @@ def jpeg_mapa_soledad_cached(ruta: str, mtime: float, escala: float = 1.55) -> s
     return jpeg_mapa_soledad(ruta, mtime, escala)
 
 
-def render_visor_mapa_soledad(prefijo: str = "mapa", contexto: dict | None = None) -> None:
+def render_visor_mapa_soledad(
+    prefijo: str = "mapa",
+    contexto: dict | None = None,
+    *,
+    mostrar_mapa: bool = True,
+) -> None:
     """Plano general. `prefijo` separa las claves de Vista Previa y de Ubicación y Equipos."""
     st.markdown('<div class="section-title">Plano general inteligente</div>', unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="mapa-shell">
-            <h3>Mapa del Área Contractual Soledad</h3>
-            <p>Cambia el modo de visualización para cruzar el plano con el inventario, las OT y el plan preventivo OPS.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if mostrar_mapa:
+        st.markdown(
+            """
+            <div class="mapa-shell">
+                <h3>Mapa del Área Contractual Soledad</h3>
+                <p>Cambia el modo de visualización para cruzar el plano con el inventario, las OT y el plan preventivo OPS.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="mapa-shell">
+                <h3>Estado de pozos por zona</h3>
+                <p>Cambia el modo de visualización para cruzar zonas, preventivos, paros y estatus de OT sin el plano estático.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     modo = st.radio(
         "Modo de visualización",
@@ -18810,26 +18826,30 @@ def render_visor_mapa_soledad(prefijo: str = "mapa", contexto: dict | None = Non
     render_kpis_mapa(modo, inventario, filtrados, recorte)
     st.markdown(html_leyenda_mapa(), unsafe_allow_html=True)
 
-    ruta = asegurar_mapa_soledad()
-    col_mapa, col_esq = st.columns([1.15, 1], gap="large")
-    with col_mapa:
-        if ruta:
-            try:
-                mtime = os.path.getmtime(ruta)
-                b64_img = jpeg_mapa_soledad_cached(ruta, mtime)
-            except Exception:
-                b64_img = ""
-            if b64_img:
-                st.markdown(
-                    f'<div class="mapa-preview"><img src="data:image/jpeg;base64,{b64_img}" '
-                    f'alt="Mapa del Área Contractual Soledad"/></div>',
-                    unsafe_allow_html=True,
-                )
+    ruta = asegurar_mapa_soledad() if mostrar_mapa else ""
+    if mostrar_mapa:
+        col_mapa, col_esq = st.columns([1.15, 1], gap="large")
+        with col_mapa:
+            if ruta:
+                try:
+                    mtime = os.path.getmtime(ruta)
+                    b64_img = jpeg_mapa_soledad_cached(ruta, mtime)
+                except Exception:
+                    b64_img = ""
+                if b64_img:
+                    st.markdown(
+                        f'<div class="mapa-preview"><img src="data:image/jpeg;base64,{b64_img}" '
+                        f'alt="Mapa del Área Contractual Soledad"/></div>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.info("No se pudo renderizar el plano. Usa la descarga del PDF.")
             else:
-                st.info("No se pudo renderizar el plano. Usa la descarga del PDF.")
-        else:
-            st.warning(f"Coloca `{MAPA_SOLEDAD_NOMBRE}` en la carpeta `{MAPA_DIR}/`.")
-    with col_esq:
+                st.warning(f"Coloca `{MAPA_SOLEDAD_NOMBRE}` en la carpeta `{MAPA_DIR}/`.")
+        with col_esq:
+            st.markdown("**Esquema por zona**")
+            st.markdown(html_esquema_mapa(filtrados), unsafe_allow_html=True)
+    else:
         st.markdown("**Esquema por zona**")
         st.markdown(html_esquema_mapa(filtrados), unsafe_allow_html=True)
 
@@ -18849,7 +18869,7 @@ def render_visor_mapa_soledad(prefijo: str = "mapa", contexto: dict | None = Non
         if len(filtrados) > 18:
             st.caption(f"Mostrando 18 de {len(filtrados)} pozos. Ajusta la zona para ver el resto.")
 
-    if ruta:
+    if mostrar_mapa and ruta:
         with st.expander("Descargar plano original (PDF)"):
             try:
                 with open(ruta, "rb") as archivo:
@@ -29766,6 +29786,7 @@ def render_vista_previa_admin(jornada: date) -> None:
                 ),
                 "demo": demo_plano,
             },
+            mostrar_mapa=False,
         )
         return
     auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
