@@ -18471,6 +18471,7 @@ def filtrar_inventario_mapa(
     modo: str,
     zona_id: str | None = None,
     recorte: str = "Hoy",
+    periodo_vista: bool = False,
 ) -> list[dict]:
     vista = list(inventario)
     if zona_id and zona_id != "todas":
@@ -18480,10 +18481,121 @@ def filtrar_inventario_mapa(
     if modo.startswith("🔴"):
         return [p for p in vista if p["semaforo"] == "paro"]
     if modo.startswith("📅"):
+        if periodo_vista:
+            return vista
         if recorte.startswith("Hoy"):
             return [p for p in vista if p["ots_hoy"] > 0]
         return [p for p in vista if p["ots_mes"] > 0]
     return vista
+
+
+def _filtro_vista_abierto(valor) -> bool:
+    return str(valor or "").strip().casefold() in {"", "todos", "todas", "todo"}
+
+
+def _ficha_minima_mapa(item: dict) -> dict:
+    return {
+        "nombre": str(item.get("nombre") or ""),
+        "id": str(item.get("id") or ""),
+        "sector": str(item.get("sector") or ""),
+    }
+
+
+def _pozo_contexto_coincide(item: dict, pozo: str) -> bool:
+    texto = str(pozo or "").strip()
+    if not texto:
+        return True
+    ficha = _ficha_minima_mapa(item)
+    try:
+        if _texto_coincide_pozo(texto, ficha):
+            return True
+    except Exception:
+        pass
+    objetivo = _sin_acentos(texto).casefold()
+    for campo in ("nombre", "id", "sector", "zona"):
+        valor = _sin_acentos(str(item.get(campo) or "")).casefold()
+        if valor and (objetivo == valor or objetivo in valor or valor in objetivo):
+            return True
+    return False
+
+
+def _sector_contexto_coincide(item: dict, sector: str) -> bool:
+    texto = str(sector or "").strip()
+    if not texto:
+        return True
+    objetivo = _sin_acentos(texto).casefold()
+    for campo in ("sector", "zona", "zona_id"):
+        valor = _sin_acentos(str(item.get(campo) or "")).casefold()
+        if valor and (objetivo == valor or objetivo in valor or valor in objetivo):
+            return True
+    return False
+
+
+def _claves_pozo_actividades(df: pd.DataFrame) -> set[str]:
+    claves: set[str] = set()
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return claves
+    columnas = [col for col in ("POZO", "UBICACIÓN", "EQUIPO/UBICACIÓN") if col in df.columns]
+    for columna in columnas:
+        for bruto in df[columna].dropna().astype(str).unique():
+            for trozo in re.split(r"[^A-Za-z0-9]+", bruto):
+                plana = clave_pozo_plana(trozo)
+                if plana and any(c.isalpha() for c in plana) and any(c.isdigit() for c in plana):
+                    claves.add(plana)
+            plana = clave_pozo_plana(bruto)
+            if plana and any(c.isalpha() for c in plana) and any(c.isdigit() for c in plana):
+                claves.add(plana)
+    return claves
+
+
+def _pozo_en_actividades(item: dict, df: pd.DataFrame, claves: set[str]) -> bool:
+    ficha = _ficha_minima_mapa(item)
+    if claves:
+        for campo in ("nombre", "id"):
+            plana = clave_pozo_plana(str(item.get(campo) or ""))
+            if plana and plana in claves:
+                return True
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return False
+    columnas = [col for col in ("POZO", "UBICACIÓN", "EQUIPO/UBICACIÓN", "SECTOR") if col in df.columns]
+    try:
+        for columna in columnas:
+            for valor in df[columna].dropna().astype(str).unique():
+                if _texto_coincide_pozo(valor, ficha):
+                    return True
+    except Exception:
+        return False
+    return False
+
+
+def recortar_inventario_vista_previa(inventario: list[dict], contexto: dict | None) -> tuple[list[dict], bool]:
+    """Aplica sector, pozo y el periodo ya filtrado. Si un dato no aplica, el plano sigue completo."""
+    vista = list(inventario or [])
+    if not isinstance(contexto, dict):
+        return vista, False
+    try:
+        pozo = contexto.get("pozo")
+        sector = contexto.get("sector")
+        if not _filtro_vista_abierto(pozo):
+            vista = [item for item in vista if _pozo_contexto_coincide(item, str(pozo))]
+        if not _filtro_vista_abierto(sector):
+            vista = [item for item in vista if _sector_contexto_coincide(item, str(sector))]
+    except Exception:
+        return list(inventario or []), False
+    if not contexto.get("restringe_actividad"):
+        return vista, False
+    actividades = contexto.get("actividades")
+    try:
+        if not isinstance(actividades, pd.DataFrame):
+            return vista, False
+        if actividades.empty:
+            return [], True
+        claves = _claves_pozo_actividades(actividades)
+        if not claves:
+            return vista, True
+        return [item for item in vista if _pozo_en_actividades(item, actividades, claves)], True
+    except Exception:
+        return vista, False
 
 
 def html_esquema_mapa(items: list[dict]) -> str:
@@ -18528,7 +18640,7 @@ def html_leyenda_mapa() -> str:
     )
 
 
-def render_tarjeta_estado_mapa(item: dict) -> None:
+def render_tarjeta_estado_mapa(item: dict, prefijo: str = "mapa", clave_boton: str | None = None) -> None:
     detalle = []
     if item.get("ultima_ot"):
         detalle.append(f"Última OT {_fmt_fecha_mapa(item['ultima_ot'])}")
@@ -18553,7 +18665,11 @@ def render_tarjeta_estado_mapa(item: dict) -> None:
         """,
         unsafe_allow_html=True,
     )
-    if st.button("Abrir ficha", key=f"mapa_ficha_{item['id']}", use_container_width=True):
+    if st.button(
+        "Abrir ficha",
+        key=clave_boton or f"{prefijo}_ficha_{item['id']}",
+        use_container_width=True,
+    ):
         st.session_state.ub_sub_modulo = "fichas"
         st.session_state.ub_zona_explorador = item["zona_id"]
         st.session_state.ub_ficha_id = item["id"]
@@ -18605,6 +18721,21 @@ def render_kpis_mapa(modo: str, inventario: list[dict], filtrados: list[dict], r
         k3.markdown(kpi_html("Último reporte", _fmt_fecha_mapa(max(ultimas)) if ultimas else "—", "Bitácora más reciente", "info"), unsafe_allow_html=True)
         k4.markdown(kpi_html("Operativos", f"{operativos}", "Continúan en servicio", "ok"), unsafe_allow_html=True)
         return
+    if recorte == "Periodo de Vista Previa":
+        k1.markdown(
+            kpi_html("Pozos del periodo", f"{len(filtrados)}", "Coinciden con Vista Previa", "info"),
+            unsafe_allow_html=True,
+        )
+        k2.markdown(
+            kpi_html("Inventario recortado", f"{len(inventario)}", "Tras sector, pozo y periodo", "warn" if filtrados else "ok"),
+            unsafe_allow_html=True,
+        )
+        k3.markdown(kpi_html("Operativos", f"{operativos}", "Semáforo verde en el recorte", "ok"), unsafe_allow_html=True)
+        k4.markdown(
+            kpi_html("Fuera de operación", f"{paros}", "Requieren restablecimiento", "danger" if paros else "ok"),
+            unsafe_allow_html=True,
+        )
+        return
     ots = sum(p["ots_hoy"] if recorte.startswith("Hoy") else p["ots_mes"] for p in inventario)
     cerradas = sum(p["cerradas_mes"] for p in inventario) if not recorte.startswith("Hoy") else sum(
         1 for p in inventario if p["ots_hoy"] and p.get("ultima_rev") == "Validado"
@@ -18626,7 +18757,8 @@ def jpeg_mapa_soledad_cached(ruta: str, mtime: float, escala: float = 1.55) -> s
     return jpeg_mapa_soledad(ruta, mtime, escala)
 
 
-def render_visor_mapa_soledad() -> None:
+def render_visor_mapa_soledad(prefijo: str = "mapa", contexto: dict | None = None) -> None:
+    """Plano general. `prefijo` separa las claves de Vista Previa y de Ubicación y Equipos."""
     st.markdown('<div class="section-title">Plano general inteligente</div>', unsafe_allow_html=True)
     st.markdown(
         """
@@ -18642,25 +18774,39 @@ def render_visor_mapa_soledad() -> None:
         "Modo de visualización",
         MODOS_MAPA,
         horizontal=True,
-        key="mapa_modo_visual",
+        key=f"{prefijo}_modo_visual",
     )
     inventario = inventario_inteligente_mapa()
+    inventario, periodo_vista = recortar_inventario_vista_previa(inventario, contexto)
+    if isinstance(contexto, dict):
+        notas = []
+        if periodo_vista:
+            notas.append("El plano usa el periodo y los filtros activos de Vista Previa.")
+        elif not _filtro_vista_abierto(contexto.get("pozo")) or not _filtro_vista_abierto(contexto.get("sector")):
+            notas.append("El sector o el pozo de Vista Previa recortan este plano.")
+        if contexto.get("demo"):
+            notas.append("Modo demo activo: el inventario incluye los registros de demostración.")
+        if notas:
+            st.caption(" ".join(notas))
     zonas_opts = ["Todas las zonas"] + [z["titulo"] for z in ZONAS_HISTORIAL_POZOS]
     recorte = "Hoy"
     zona_id = "todas"
-    if modo.startswith("📅"):
+    if modo.startswith("📅") and not periodo_vista:
         hay_hoy = any(p["ots_hoy"] > 0 for p in inventario)
         recorte = st.radio(
             "Recorte de OT",
             ["Hoy", "Histórico (mes actual)"],
             index=0 if hay_hoy else 1,
             horizontal=True,
-            key="mapa_recorte_ot",
+            key=f"{prefijo}_recorte_ot",
         )
-    zona_sel = st.selectbox("Zona", zonas_opts, key="mapa_zona_filtro")
+    elif modo.startswith("📅"):
+        recorte = "Periodo de Vista Previa"
+        st.caption("Las OT del plano corresponden al periodo elegido arriba.")
+    zona_sel = st.selectbox("Zona", zonas_opts, key=f"{prefijo}_zona_filtro")
     zona_id = next((z["id"] for z in ZONAS_HISTORIAL_POZOS if z["titulo"] == zona_sel), "todas")
 
-    filtrados = filtrar_inventario_mapa(inventario, modo, zona_id, recorte)
+    filtrados = filtrar_inventario_mapa(inventario, modo, zona_id, recorte, periodo_vista=periodo_vista)
     render_kpis_mapa(modo, inventario, filtrados, recorte)
     st.markdown(html_leyenda_mapa(), unsafe_allow_html=True)
 
@@ -18691,11 +18837,15 @@ def render_visor_mapa_soledad() -> None:
     if not filtrados:
         st.info("No hay pozos que coincidan con este modo. Cambia el filtro o carga bitácora / programados OPS.")
     else:
+        claves_ficha: dict[str, int] = {}
         for inicio in range(0, min(len(filtrados), 18), 3):
             cols = st.columns(3, gap="medium")
             for col, item in zip(cols, filtrados[inicio : inicio + 3]):
                 with col:
-                    render_tarjeta_estado_mapa(item)
+                    base = f"{prefijo}_ficha_{item['id']}"
+                    claves_ficha[base] = claves_ficha.get(base, 0) + 1
+                    clave = base if claves_ficha[base] == 1 else f"{base}_{claves_ficha[base]}"
+                    render_tarjeta_estado_mapa(item, prefijo, clave)
         if len(filtrados) > 18:
             st.caption(f"Mostrando 18 de {len(filtrados)} pozos. Ajusta la zona para ver el resto.")
 
@@ -18713,7 +18863,7 @@ def render_visor_mapa_soledad() -> None:
                     file_name=MAPA_SOLEDAD_NOMBRE,
                     mime="application/pdf",
                     use_container_width=True,
-                    key="mapa_soledad_descarga",
+                    key=f"{prefijo}_soledad_descarga",
                 )
 
 
@@ -29589,12 +29739,34 @@ def render_vista_previa_admin(jornada: date) -> None:
         render_componentes_rotativos_vista(filtrada, mostrar_titulo=False)
         return
     if vista == "POZOS":
-        with st.container(border=True):
-            st.markdown(
-                '<p style="margin:1.4rem 0;text-align:center;color:#e2e8f0;font-size:1.05rem;">'
-                "Próximamente: analítica por pozos</p>",
-                unsafe_allow_html=True,
+        demo_plano = False
+        try:
+            demo_plano = (
+                not st.session_state.get("demo_retirado")
+                and base_previa is not None
+                and not base_previa.empty
+                and bool(_mascara_demo(base_previa).fillna(False).any())
             )
+        except Exception:
+            demo_plano = False
+        render_visor_mapa_soledad(
+            prefijo="prev_pozos",
+            contexto={
+                "pozo": pozo,
+                "sector": sector,
+                "estatus": estatus,
+                "desde": desde,
+                "hasta": hasta,
+                "actividades": filtrada,
+                "restringe_actividad": (
+                    consulta_previa != "Todo el historial"
+                    or not _filtro_vista_abierto(estatus)
+                    or not _filtro_vista_abierto(cuadrilla)
+                    or bool(str(ot or "").strip())
+                ),
+                "demo": demo_plano,
+            },
+        )
         return
     auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
     programados, imprevistos, total = _resumen_auditoria_periodo(auditoria)
