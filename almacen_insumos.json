@@ -8831,6 +8831,40 @@
       "tipo_insumo": "Consumible",
       "id": "bc453d11ee",
       "registrado": "2026-12-08 17:27"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-07",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PSN",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "9bf0f44ae8",
+      "registrado": "2026-12-08 17:31"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-07",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PSN",
+      "insumo_id": "alternador",
+      "insumo": "Alternador",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Nuevo",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "33aa42f613",
+      "registrado": "2026-12-08 17:31"
     }
   ]
 }
