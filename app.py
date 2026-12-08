@@ -26736,12 +26736,13 @@ def _figura_dona_insumo(
     return figura
 
 
-def render_insumos_suministrados_vista(df: pd.DataFrame) -> None:
-    st.markdown(
-        '<h3 style="margin:0.6rem 0 0.75rem;color:#f8fafc;letter-spacing:0.06em;font-size:1.05rem;">'
-        "INSUMOS SUMINISTRADOS</h3>",
-        unsafe_allow_html=True,
-    )
+def render_insumos_suministrados_vista(df: pd.DataFrame, mostrar_titulo: bool = True) -> None:
+    if mostrar_titulo:
+        st.markdown(
+            '<h3 style="margin:0.6rem 0 0.75rem;color:#f8fafc;letter-spacing:0.06em;font-size:1.05rem;">'
+            "INSUMOS SUMINISTRADOS</h3>",
+            unsafe_allow_html=True,
+        )
     donas = _resumen_donas_insumos(detalle_insumos_suministrados(df, con_actividad=True))
     if not donas:
         st.caption("Sin insumos consumidos en el periodo seleccionado.")
@@ -27140,12 +27141,13 @@ def _resumen_donas_rotativos(df: pd.DataFrame | None, catalogo=None, movimientos
     return donas
 
 
-def render_componentes_rotativos_vista(df: pd.DataFrame) -> None:
-    st.markdown(
-        '<h3 style="margin:0.6rem 0 0.75rem;color:#f8fafc;letter-spacing:0.06em;font-size:1.05rem;">'
-        "COMPONENTES ROTATIVOS / REPARABLES</h3>",
-        unsafe_allow_html=True,
-    )
+def render_componentes_rotativos_vista(df: pd.DataFrame, mostrar_titulo: bool = True) -> None:
+    if mostrar_titulo:
+        st.markdown(
+            '<h3 style="margin:0.6rem 0 0.75rem;color:#f8fafc;letter-spacing:0.06em;font-size:1.05rem;">'
+            "COMPONENTES ROTATIVOS / REPARABLES</h3>",
+            unsafe_allow_html=True,
+        )
     donas = _resumen_donas_rotativos(df)
     if not donas:
         st.caption("Sin componentes rotativos / reparables en el periodo seleccionado.")
@@ -29462,7 +29464,7 @@ def render_vista_previa_admin(jornada: date) -> None:
         _asegurar_opcion_consulta("adm_m_prev_jornada", opciones_jornada, jornada_preferida)
     with st.container(border=True):
         consulta_previa = st.radio(
-            "Periodo",
+            "Rango de fecha o periodo a visualizar",
             ["Rango de fechas", "Un día", "Todo el historial"],
             horizontal=True,
             key="adm_m_prev_modo",
@@ -29506,6 +29508,13 @@ def render_vista_previa_admin(jornada: date) -> None:
             on_click=_restablecer_filtros_vista_previa,
             args=(mes_ini, mes_fin, jornada_preferida),
         )
+        if (
+            not st.session_state.get("demo_retirado")
+            and base_previa is not None
+            and not base_previa.empty
+            and bool(_mascara_demo(base_previa).fillna(False).any())
+        ):
+            st.caption("Modo demo activo. El periodo incluye los registros de demostración cuando su fecha cae en el rango.")
     desde = _fecha_simple(desde) or desde
     hasta = _fecha_simple(hasta) or hasta
     if not isinstance(desde, date) or not isinstance(hasta, date):
@@ -29541,6 +29550,52 @@ def render_vista_previa_admin(jornada: date) -> None:
     confirmados = _ids_bitacora_confirmados()
     filtrada = _filtrar_vista_admin(periodo, ot, sector, pozo, cuadrilla, "Todos")
     filtrada = _filtrar_conciliacion_vista(filtrada, estatus, confirmados)
+    opciones_vista = [
+        "AVANCE DE MANTENIMIENTOS",
+        "INSUMOS SUMINISTRADOS",
+        "COMPONENTES ROTATIVOS/REPARABLES",
+        "POZOS",
+    ]
+    if (
+        "adm_m_prev_vista" in st.session_state
+        and st.session_state.get("adm_m_prev_vista") not in opciones_vista
+    ):
+        st.session_state["adm_m_prev_vista"] = opciones_vista[0]
+    st.markdown(
+        """
+        <style>
+            [class*="st-key-adm_m_prev_vista"] {
+                margin: 0.35rem 0 0.85rem;
+            }
+            [class*="st-key-adm_m_prev_vista"] [data-testid="stButtonGroup"],
+            [class*="st-key-adm_m_prev_vista"] [role="radiogroup"] {
+                width: 100%;
+            }
+            [class*="st-key-adm_m_prev_vista"] button,
+            [class*="st-key-adm_m_prev_vista"] label p {
+                font-size: 0.78rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    vista = elegir_seccion(opciones_vista, "adm_m_prev_vista")
+    if vista == "INSUMOS SUMINISTRADOS":
+        render_insumos_suministrados_vista(filtrada, mostrar_titulo=False)
+        return
+    if vista == "COMPONENTES ROTATIVOS/REPARABLES":
+        render_componentes_rotativos_vista(filtrada, mostrar_titulo=False)
+        return
+    if vista == "POZOS":
+        with st.container(border=True):
+            st.markdown(
+                '<p style="margin:1.4rem 0;text-align:center;color:#e2e8f0;font-size:1.05rem;">'
+                "Próximamente: analítica por pozos</p>",
+                unsafe_allow_html=True,
+            )
+        return
     auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
     programados, imprevistos, total = _resumen_auditoria_periodo(auditoria)
     m1, m2, m3 = st.columns(3)
@@ -29563,8 +29618,6 @@ def render_vista_previa_admin(jornada: date) -> None:
         title="Avance de mantenimientos",
     )
     st.plotly_chart(avance, use_container_width=True, key="adm_m_chart_avance")
-    render_insumos_suministrados_vista(filtrada)
-    render_componentes_rotativos_vista(filtrada)
     with st.expander("Verificar actividades del periodo"):
         st.caption(
             f"{programados} programadas · {imprevistos} no programadas · {total} en total."
