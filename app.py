@@ -26683,14 +26683,20 @@ def _resumen_donas_insumos(detalle: pd.DataFrame) -> list[tuple[str, float, list
     return donas
 
 
-def _figura_dona_insumo(nombre: str, total: float, partes: list[tuple[str, float, int]]):
+def _figura_dona_insumo(
+    nombre: str,
+    total: float,
+    partes: list[tuple[str, float, int]],
+    color_de=None,
+):
     etiquetas = [
         f"{etiqueta} · {porcentaje}% · {_texto_cantidad_refaccion(nombre, cantidad)}"
         for etiqueta, cantidad, porcentaje in partes
     ]
     valores = [cantidad for _etiqueta, cantidad, _porcentaje in partes]
     total = sum(valores)
-    colores = [_color_actividad_dona(etiqueta) for etiqueta, _cantidad, _porcentaje in partes]
+    pintar = color_de or _color_actividad_dona
+    colores = [pintar(etiqueta) for etiqueta, _cantidad, _porcentaje in partes]
     figura = go.Figure(
         go.Pie(
             labels=etiquetas,
@@ -26754,6 +26760,410 @@ def render_insumos_suministrados_vista(df: pd.DataFrame) -> None:
                         _figura_dona_insumo(nombre, total, partes),
                         use_container_width=True,
                         key=f"adm_m_dona_{base}{sufijo}",
+                    )
+
+
+_VACIO_DIMENSION_ROTATIVO = {
+    "origen": "Sin origen",
+    "condicion": "Sin condición",
+    "destino": "Sin destino",
+}
+_ESPECIFICIDAD_ROTATIVO = {"condicion": 3, "destino": 2, "origen": 1}
+_SIN_CLASIFICAR_ROTATIVO = "Sin clasificar"
+
+
+def _catalogo_componentes_rotativos() -> list[dict]:
+    """Catálogo rotativo vigente. Los activos van primero; los dados de baja siguen si hay historia."""
+    rotativos = [
+        item
+        for item in cargar_almacen().get("catalogo") or []
+        if isinstance(item, dict) and es_insumo_rotativo(item) and str(item.get("nombre") or "").strip()
+    ]
+    activos = [item for item in rotativos if item.get("activo", True)]
+    inactivos = [item for item in rotativos if not item.get("activo", True)]
+    return activos + inactivos
+
+
+def _claves_nombre_rotativo(nombre: str) -> list[str]:
+    bruto = str(nombre or "")
+    claves: list[str] = []
+    completa = _clave_columna_bitacora(bruto)
+    if completa:
+        claves.append(completa)
+    for parte in re.split(r"[/|]", bruto):
+        clave = _clave_columna_bitacora(parte)
+        if clave and len(clave) >= 4 and clave not in claves:
+            claves.append(clave)
+    return claves
+
+
+def _componente_rotativo_catalogo(texto: str, catalogo: list[dict]) -> dict | None:
+    if not catalogo:
+        return None
+    item = _item_insumo_por_texto(catalogo, texto)
+    if item is not None and es_insumo_rotativo(item):
+        return item
+    columna = _clave_columna_bitacora(texto)
+    if not columna or "banda" in columna:
+        return None
+    mejor = None
+    mejor_len = 0
+    for candidato in catalogo:
+        if not es_insumo_rotativo(candidato):
+            continue
+        for clave in _claves_nombre_rotativo(candidato.get("nombre")):
+            if len(clave) <= mejor_len:
+                continue
+            if f" {clave} " in f" {columna} ":
+                mejor = candidato
+                mejor_len = len(clave)
+    return mejor
+
+
+def _nombre_componente_rotativo(texto: str, catalogo: list[dict], permitir_libre: bool = False) -> str:
+    item = _componente_rotativo_catalogo(texto, catalogo)
+    if item is not None:
+        return str(item.get("nombre") or "").strip()
+    if not permitir_libre:
+        return ""
+    return " ".join(str(texto or "").split())
+
+
+def _etiqueta_origen_rotativo(valor) -> str:
+    detectado = _origen_constante_insumo(valor)
+    if detectado == ORIGEN_PJP4:
+        return "PJP4"
+    if detectado == ORIGEN_OPS:
+        return "OPS"
+    return ""
+
+
+def _atributos_texto_rotativo(texto) -> tuple[str, str, str]:
+    """Lee origen, condición y destino cuando el texto trae una opción oficial."""
+    origen = condicion = destino = ""
+    bruto = texto_visible(texto, "")
+    if not bruto:
+        return origen, condicion, destino
+    for parte in re.split(r"\s*[|;]\s*", bruto):
+        pieza = parte.strip()
+        if not pieza:
+            continue
+        if not condicion:
+            oficial = _opcion_lista_oficial(pieza, CONDICION_PIEZA_INSTALADA)
+            if oficial:
+                condicion = oficial
+                continue
+        if not destino:
+            oficial = _opcion_lista_oficial(pieza, DESTINO_PIEZA_RETIRADA)
+            if oficial:
+                destino = oficial
+                continue
+        if not origen:
+            origen = _etiqueta_origen_rotativo(pieza)
+    return origen, condicion, destino
+
+
+def _atributos_columna_rotativa(columna: str) -> tuple[str, str, str]:
+    """La columna legada ya dice el origen y, si aplica, que la pieza se reparó en PJP4."""
+    clave = _clave_columna_bitacora(columna)
+    origen = "PJP4" if "pjp4" in clave else "OPS" if _origen_constante_insumo(columna) == ORIGEN_OPS else ""
+    condicion = "Reparado por PJP4" if origen == "PJP4" and "repar" in clave else ""
+    return origen, condicion, ""
+
+
+def _evento_rotativo_vacio() -> dict:
+    return {
+        "cantidad": 0.0,
+        "origen": "",
+        "condicion": "",
+        "destino": "",
+        "rango_origen": 0,
+        "rango_condicion": 0,
+        "rango_destino": 0,
+    }
+
+
+def _poner_atributo_rotativo(evento: dict, campo: str, valor: str, rango: int) -> None:
+    texto = str(valor or "").strip()
+    if not texto or rango < 1:
+        return
+    if rango >= int(evento.get(f"rango_{campo}") or 0):
+        evento[campo] = texto
+        evento[f"rango_{campo}"] = rango
+
+
+def _nombre_movimiento_rotativo(mov: dict, catalogo: list[dict]) -> str:
+    tipo = str(mov.get("tipo_insumo") or "").strip()
+    if tipo == TIPO_INSUMO_CONSUMIBLE:
+        return ""
+    libre = tipo == TIPO_INSUMO_ROTATIVO or bool(mov.get("condicion_instalada") or mov.get("destino_retirada"))
+    return _nombre_componente_rotativo(mov.get("insumo"), catalogo, permitir_libre=libre)
+
+
+def _indice_movimientos_rotativos(movimientos, catalogo: list[dict]) -> dict[tuple, list[dict]]:
+    """Movimientos de almacén cruzados por fecha, secuencia y cuadrilla de la actividad filtrada."""
+    por_llave: dict[tuple, list[dict]] = {}
+    for mov in movimientos or []:
+        if not isinstance(mov, dict):
+            continue
+        if str(mov.get("tipo") or "consumo") not in {"consumo", ""}:
+            continue
+        nombre = _nombre_movimiento_rotativo(mov, catalogo)
+        if not nombre:
+            continue
+        dia = _dia_calendario(mov.get("fecha"))
+        if dia is None:
+            continue
+        try:
+            cantidad = float(mov.get("cantidad") or 0)
+        except (TypeError, ValueError):
+            cantidad = 0.0
+        if cantidad <= 0:
+            continue
+        sec = numero_secuencia_actividad(mov.get("secuencia"))
+        cuad = clave_cuadrilla_oficial(str(mov.get("cuadrilla") or ""))
+        ficha = {
+            "nombre": nombre,
+            "cantidad": cantidad,
+            "origen": _etiqueta_origen_rotativo(mov.get("origen")),
+            "condicion": _opcion_lista_oficial(str(mov.get("condicion_instalada") or ""), CONDICION_PIEZA_INSTALADA),
+            "destino": _opcion_lista_oficial(str(mov.get("destino_retirada") or ""), DESTINO_PIEZA_RETIRADA),
+        }
+        llave = (dia.isoformat(), -1 if sec is None else int(sec), cuad)
+        por_llave.setdefault(llave, []).append(ficha)
+    return por_llave
+
+
+def _fichas_rotativas_fila(por_llave: dict, dia: date | None, secuencia, cuadrilla: str) -> list[dict]:
+    if dia is None or not por_llave:
+        return []
+    sec = numero_secuencia_actividad(secuencia)
+    sec_n = -1 if sec is None else int(sec)
+    fecha = dia.isoformat()
+    cuad = clave_cuadrilla_oficial(str(cuadrilla or ""))
+    exactas = por_llave.get((fecha, sec_n, cuad))
+    if exactas:
+        return exactas
+    candidatos = [grupo for (marca, numero, _cuad), grupo in por_llave.items() if marca == fecha and numero == sec_n]
+    if len(candidatos) == 1:
+        return list(candidatos[0])
+    return []
+
+
+def _aplicar_fichas_rotativas(eventos: dict[str, dict], fichas: list[dict]) -> None:
+    por_nombre: dict[str, list[dict]] = {}
+    for ficha in fichas:
+        por_nombre.setdefault(ficha["nombre"], []).append(ficha)
+    for nombre, grupo in por_nombre.items():
+        evento = eventos.get(nombre)
+        if evento is None:
+            evento = _evento_rotativo_vacio()
+            evento["cantidad"] = sum(float(item["cantidad"]) for item in grupo)
+            eventos[nombre] = evento
+        for item in grupo:
+            _poner_atributo_rotativo(evento, "origen", item["origen"], 2)
+            _poner_atributo_rotativo(evento, "condicion", item["condicion"], 2)
+            _poner_atributo_rotativo(evento, "destino", item["destino"], 2)
+
+
+def _eventos_rotativos_fila(fila, catalogo: list[dict]) -> dict[str, dict]:
+    """Una pieza por componente en la fila. La columna no se suma si el texto ya la contó."""
+    eventos: dict[str, dict] = {}
+    for pieza in _leer_piezas_rotativas_fila(fila):
+        nombre = _nombre_componente_rotativo(pieza.get("nombre"), catalogo, permitir_libre=True)
+        if not nombre:
+            continue
+        evento = eventos.get(nombre)
+        if evento is None:
+            evento = _evento_rotativo_vacio()
+            eventos[nombre] = evento
+        evento["cantidad"] = float(evento["cantidad"]) + float(pieza.get("cantidad") or 0)
+        _poner_atributo_rotativo(evento, "condicion", str(pieza.get("condicion") or ""), 3)
+        _poner_atributo_rotativo(evento, "destino", str(pieza.get("destino") or ""), 3)
+
+    columnas = [str(col) for col in getattr(fila, "index", [])]
+    for columna in columnas:
+        if not _es_columna_cantidad_refaccion(columna):
+            continue
+        cantidad = _numero_insumo(fila.get(columna))
+        if cantidad <= 0:
+            continue
+        nombre = _nombre_componente_rotativo(columna, catalogo, permitir_libre=False)
+        if not nombre or nombre in eventos:
+            continue
+        evento = _evento_rotativo_vacio()
+        evento["cantidad"] = cantidad
+        origen, condicion, destino = _atributos_columna_rotativa(columna)
+        _poner_atributo_rotativo(evento, "origen", origen, 1)
+        _poner_atributo_rotativo(evento, "condicion", condicion, 1)
+        _poner_atributo_rotativo(evento, "destino", destino, 1)
+        if "alternador" in _clave_columna_bitacora(nombre):
+            for campo_texto in ("ALTERNADOR ESTADO/ORIGEN", "ALTERNADOR DESCRIPCIÓN"):
+                origen_txt, condicion_txt, destino_txt = _atributos_texto_rotativo(fila.get(campo_texto))
+                _poner_atributo_rotativo(evento, "origen", origen_txt, 2)
+                _poner_atributo_rotativo(evento, "condicion", condicion_txt, 2)
+                _poner_atributo_rotativo(evento, "destino", destino_txt, 2)
+        eventos[nombre] = evento
+
+    for etiqueta, cantidad in _partes_otros_insumos(fila.get("OTROS INSUMOS")):
+        nombre = _nombre_componente_rotativo(etiqueta, catalogo, permitir_libre=False)
+        if not nombre or nombre in eventos or cantidad <= 0:
+            continue
+        evento = _evento_rotativo_vacio()
+        evento["cantidad"] = float(cantidad)
+        eventos[nombre] = evento
+    return eventos
+
+
+def _partes_dimension_rotativo(registros: list[dict]) -> list[tuple[str, float, int]]:
+    """La rebanada usa la dimensión que de verdad parte el total: origen, condición o destino."""
+    total = sum(float(registro.get("cantidad") or 0) for registro in registros)
+    if total <= 0:
+        return []
+    opciones = []
+    for campo, vacio in _VACIO_DIMENSION_ROTATIVO.items():
+        grupos: dict[str, float] = {}
+        clasificado = 0.0
+        for registro in registros:
+            etiqueta = str(registro.get(campo) or "").strip()
+            cantidad = float(registro.get("cantidad") or 0)
+            if cantidad <= 0:
+                continue
+            if etiqueta:
+                clasificado += cantidad
+                grupos[etiqueta] = grupos.get(etiqueta, 0.0) + cantidad
+            else:
+                grupos[vacio] = grupos.get(vacio, 0.0) + cantidad
+        if clasificado <= 1e-9:
+            continue
+        distintos = sum(1 for etiqueta, cantidad in grupos.items() if etiqueta != vacio and cantidad > 1e-9)
+        opciones.append((distintos, clasificado, _ESPECIFICIDAD_ROTATIVO[campo], campo, grupos, vacio))
+    if not opciones:
+        porcentajes = _porcentajes_dona([total])
+        return [(_SIN_CLASIFICAR_ROTATIVO, total, porcentajes[0])]
+    opciones.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+    _distintos, _clasificado, _peso, _campo, grupos, vacio = opciones[0]
+    partes_base = [
+        (etiqueta, cantidad)
+        for etiqueta, cantidad in grupos.items()
+        if etiqueta != vacio and cantidad > 1e-9
+    ]
+    partes_base.sort(key=lambda item: (-item[1], item[0]))
+    if grupos.get(vacio, 0.0) > 1e-9:
+        partes_base.append((vacio, grupos[vacio]))
+    if not partes_base:
+        partes_base = [(_SIN_CLASIFICAR_ROTATIVO, total)]
+    porcentajes = _porcentajes_dona([cantidad for _etiqueta, cantidad in partes_base])
+    return [
+        (etiqueta, cantidad, porcentaje)
+        for (etiqueta, cantidad), porcentaje in zip(partes_base, porcentajes)
+    ]
+
+
+def _color_rotativo_dona(etiqueta: str) -> str:
+    clave = _clave_columna_bitacora(etiqueta)
+    fijos = {
+        "pjp4": "#86efac",
+        "ops": "#93c5fd",
+        "nuevo": "#38bdf8",
+        "reparado por pjp4": "#a3e635",
+        "enviada a taller de reparacion": "#fbbf24",
+        "baja definitiva chatarra": "#fb7185",
+        "sin clasificar": "#94a3b8",
+        "sin origen": "#94a3b8",
+        "sin condicion": "#94a3b8",
+        "sin destino": "#94a3b8",
+    }
+    if clave in fijos or clave.startswith("sin "):
+        return fijos.get(clave, "#94a3b8")
+    indice = sum(ord(caracter) for caracter in clave) % len(_PALETA_DONA_INSUMO)
+    return _PALETA_DONA_INSUMO[indice]
+
+
+def _resumen_donas_rotativos(df: pd.DataFrame | None, catalogo=None, movimientos=None):
+    """Una dona por componente con cantidad en las filas recibidas (ya filtradas)."""
+    if df is None or df.empty:
+        return []
+    if catalogo is None:
+        catalogo = _catalogo_componentes_rotativos()
+    if movimientos is None:
+        movimientos = movimientos_consumo()
+    por_llave = _indice_movimientos_rotativos(movimientos, catalogo)
+    acumulado: dict[str, dict] = {}
+    for _, fila in df.iterrows():
+        dia = _dia_calendario(fila.get("_fecha")) or _dia_calendario(fila.get("FECHA"))
+        eventos = _eventos_rotativos_fila(fila, catalogo)
+        _aplicar_fichas_rotativas(
+            eventos,
+            _fichas_rotativas_fila(por_llave, dia, fila.get("SECUENCIA"), str(fila.get("CUADRILLA") or "")),
+        )
+        for nombre, evento in eventos.items():
+            cantidad = float(evento.get("cantidad") or 0)
+            if cantidad <= 0 or not nombre:
+                continue
+            clave = _clave_columna_bitacora(nombre)
+            if not clave:
+                continue
+            bloque = acumulado.setdefault(clave, {"nombre": nombre, "registros": []})
+            bloque["registros"].append(
+                {
+                    "cantidad": cantidad,
+                    "origen": evento.get("origen") or "",
+                    "condicion": evento.get("condicion") or "",
+                    "destino": evento.get("destino") or "",
+                }
+            )
+    if not acumulado:
+        return []
+    orden: list[str] = []
+    vistos: set[str] = set()
+    for item in catalogo:
+        clave = _clave_columna_bitacora(item.get("nombre"))
+        if clave in acumulado and clave not in vistos:
+            orden.append(clave)
+            vistos.add(clave)
+    extras = [clave for clave in acumulado if clave not in vistos]
+    extras.sort(
+        key=lambda clave: (
+            -sum(float(item["cantidad"]) for item in acumulado[clave]["registros"]),
+            acumulado[clave]["nombre"],
+        )
+    )
+    donas = []
+    for clave in orden + extras:
+        bloque = acumulado[clave]
+        partes = _partes_dimension_rotativo(bloque["registros"])
+        if not partes:
+            continue
+        total = sum(cantidad for _etiqueta, cantidad, _porcentaje in partes)
+        donas.append((bloque["nombre"], total, partes))
+    return donas
+
+
+def render_componentes_rotativos_vista(df: pd.DataFrame) -> None:
+    st.markdown(
+        '<h3 style="margin:0.6rem 0 0.75rem;color:#f8fafc;letter-spacing:0.06em;font-size:1.05rem;">'
+        "COMPONENTES ROTATIVOS / REPARABLES</h3>",
+        unsafe_allow_html=True,
+    )
+    donas = _resumen_donas_rotativos(df)
+    if not donas:
+        st.caption("Sin componentes rotativos / reparables en el periodo seleccionado.")
+        return
+    por_fila = 3
+    vistos: dict[str, int] = {}
+    for inicio in range(0, len(donas), por_fila):
+        columnas = st.columns(por_fila)
+        for columna, (nombre, total, partes) in zip(columnas, donas[inicio : inicio + por_fila]):
+            base = re.sub(r"[^a-z0-9]+", "_", _sin_acentos(nombre).casefold()).strip("_") or "componente"
+            vistos[base] = vistos.get(base, 0) + 1
+            sufijo = "" if vistos[base] == 1 else f"_{vistos[base]}"
+            with columna:
+                with st.container(border=True):
+                    st.plotly_chart(
+                        _figura_dona_insumo(nombre, total, partes, _color_rotativo_dona),
+                        use_container_width=True,
+                        key=f"adm_m_dona_rot_{base}{sufijo}",
                     )
 
 
@@ -29154,6 +29564,7 @@ def render_vista_previa_admin(jornada: date) -> None:
     )
     st.plotly_chart(avance, use_container_width=True, key="adm_m_chart_avance")
     render_insumos_suministrados_vista(filtrada)
+    render_componentes_rotativos_vista(filtrada)
     with st.expander("Verificar actividades del periodo"):
         st.caption(
             f"{programados} programadas · {imprevistos} no programadas · {total} en total."
