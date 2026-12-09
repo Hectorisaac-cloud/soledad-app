@@ -691,5 +691,26 @@
     "slot": "ubm_norte",
     "nro": "1143",
     "confirmado": "2026-12-09T15:00:42"
+  },
+  "e874b38754c373bc": {
+    "estatus": "Realizado",
+    "firma": "ubm_norte|SN-232 (UBM)|C-456D-305-144|2026-12-17|Lubricación de rodamientos, limpieza de patín, ajuste de bandas, reapriete de anclas|Bimestral|1139",
+    "bitacora_id": "20261204-E4E5E43F",
+    "ot": "OT 3",
+    "fecha_ejecucion": "2026-12-04",
+    "codigo": "SN-232 (UBM)",
+    "codigo_homologado": "PSN232",
+    "canon": "PSN232",
+    "equipo": "C-456D-305-144",
+    "actividad": "Lubricación de rodamientos, limpieza de patín, ajuste de bandas, reapriete de anclas",
+    "tipo": "Bimestral",
+    "fecha_programada": "2026-12-17",
+    "resumen": "04/12/2026 · OT 3 · PSN232 · MANTENIMIENTO BIMESTRAL A UBM · Mecánico 1",
+    "delta_dias": 13,
+    "mes_clave": "2026-12",
+    "especialidad": "ubm",
+    "slot": "ubm_norte",
+    "nro": "1139",
+    "confirmado": "2026-12-09T15:00:55"
   }
 }
