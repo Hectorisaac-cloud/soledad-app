@@ -649,5 +649,26 @@
     "slot": "ubm_norte",
     "nro": "1140",
     "confirmado": "2026-12-09T15:00:11"
+  },
+  "ce6167a597ed483f": {
+    "estatus": "Realizado",
+    "firma": "ubm_norte|SN-202 (Motor)|Arrow A54|2026-12-17|Limpiza radiador, patín, diafragma, filtro de aire, bujias, reemplazo de aceite, filtro aceite, engrase TF.|Bimestral|1144",
+    "bitacora_id": "20261207-1D7BB654",
+    "ot": "OT 4",
+    "fecha_ejecucion": "2026-12-07",
+    "codigo": "SN-202 (Motor)",
+    "codigo_homologado": "PSN202",
+    "canon": "PSN202",
+    "equipo": "Arrow A54",
+    "actividad": "Limpiza radiador, patín, diafragma, filtro de aire, bujias, reemplazo de aceite, filtro aceite, engrase TF.",
+    "tipo": "Bimestral",
+    "fecha_programada": "2026-12-17",
+    "resumen": "07/12/2026 · OT 4 · PSN202 · MANTENIMIENTO BIMESTRAL A MCI · Mecánico 1",
+    "delta_dias": 10,
+    "mes_clave": "2026-12",
+    "especialidad": "ubm",
+    "slot": "ubm_norte",
+    "nro": "1144",
+    "confirmado": "2026-12-09T15:00:30"
   }
 }
