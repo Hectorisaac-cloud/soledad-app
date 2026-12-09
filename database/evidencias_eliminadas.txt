@@ -761,6 +761,15 @@ evidencia_fotografica_octubre/instrumentos/07-12-2026/01/06_104_8378.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/07_104_8380.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/08_104_8401.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/09_104_8406.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/01_104_8467.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/02_104_8523.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/03_104_8512.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/04_104_8514.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/05_104_8516.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/06_104_8517.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/07_104_8519.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/08_104_8520.jpg
+evidencia_fotografica_octubre/instrumentos/08-12-2026/06/09_104_8522.jpg
 evidencia_fotografica_octubre/instrumentos/10-11-2026/01/01_104_6734.jpg
 evidencia_fotografica_octubre/instrumentos/10-11-2026/01/02_104_6788.jpg
 evidencia_fotografica_octubre/instrumentos/10-11-2026/01/03_104_6789.jpg
