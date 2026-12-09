@@ -761,7 +761,6 @@ evidencia_fotografica_octubre/instrumentos/07-12-2026/01/06_104_8378.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/07_104_8380.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/08_104_8401.jpg
 evidencia_fotografica_octubre/instrumentos/07-12-2026/01/09_104_8406.jpg
-evidencia_fotografica_octubre/instrumentos/08-12-2026/06/01_104_8467.jpg
 evidencia_fotografica_octubre/instrumentos/08-12-2026/06/02_104_8523.jpg
 evidencia_fotografica_octubre/instrumentos/08-12-2026/06/03_104_8512.jpg
 evidencia_fotografica_octubre/instrumentos/08-12-2026/06/04_104_8514.jpg
