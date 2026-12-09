@@ -18757,6 +18757,330 @@ def jpeg_mapa_soledad_cached(ruta: str, mtime: float, escala: float = 1.55) -> s
     return jpeg_mapa_soledad(ruta, mtime, escala)
 
 
+# Clasificación visual de Vista Previa → POZOS. Prefijo de columna y zona_id del inventario.
+_BLOQUES_POZOS_VISTA = (
+    ("PSN", "soledad-norte"),
+    ("PA", "aragon"),
+    ("PS", "soledad"),
+    ("PB", "palo-blanco"),
+    ("PC", "coyotes"),
+    ("PGA", "gallo"),
+)
+# Asignación editable N/S. Vacío = pendiente de definir en un paso posterior.
+# Prioridad: id de ficha → nombre plano → zona_id.
+_HEMISFERIO_POZO_POR_ID: dict[str, str] = {}
+_HEMISFERIO_POZO_POR_NOMBRE: dict[str, str] = {}
+_HEMISFERIO_POZO_POR_ZONA: dict[str, str] = {
+    # Provisional y fácil de completar: soledad-norte suele leerse como Norte.
+    "soledad-norte": "N",
+}
+
+
+def _hemisferio_pozo_vista(item: dict) -> str:
+    """Devuelve N, S o cadena vacía si todavía no hay asignación definitiva."""
+    if not isinstance(item, dict):
+        return ""
+    for fuente, mapa in (
+        (str(item.get("id") or "").strip().casefold(), _HEMISFERIO_POZO_POR_ID),
+        (clave_pozo_plana(item.get("nombre") or item.get("id") or ""), _HEMISFERIO_POZO_POR_NOMBRE),
+        (str(item.get("zona_id") or "").strip().casefold(), _HEMISFERIO_POZO_POR_ZONA),
+    ):
+        if not fuente:
+            continue
+        valor = str(mapa.get(fuente) or "").strip().upper()
+        if valor in {"N", "S"}:
+            return valor
+    return ""
+
+
+def _conteo_ns_pozos_vista(items: list[dict]) -> tuple[int, int, int]:
+    """(N, S, sin_asignar). La asignación N/S se completa después en los mapas editables."""
+    norte = sur = pendientes = 0
+    for item in items or []:
+        lado = _hemisferio_pozo_vista(item)
+        if lado == "N":
+            norte += 1
+        elif lado == "S":
+            sur += 1
+        else:
+            pendientes += 1
+    return norte, sur, pendientes
+
+
+def _html_tarjeta_ns_pozos(titulo: str, total: int, norte: int, sur: int, pendientes: int = 0) -> str:
+    def _celda(etiqueta: str, valor: int) -> str:
+        return (
+            f'<div class="prev-pozos-ns-celda"><span>{html.escape(etiqueta)}</span>'
+            f"<b>{int(valor)}</b></div>"
+        )
+
+    nota = ""
+    if pendientes:
+        nota = (
+            f'<p class="prev-pozos-ns-nota">{pendientes} sin asignación N/S '
+            "(se afinará después).</p>"
+        )
+    elif not norte and not sur:
+        nota = (
+            '<p class="prev-pozos-ns-nota">N/S pendiente de clasificación '
+            "(estructura lista para editar).</p>"
+        )
+    return (
+        '<div class="prev-pozos-kpi">'
+        f'<p class="prev-pozos-kpi-titulo">{html.escape(titulo)}</p>'
+        f'<p class="prev-pozos-kpi-total"><b>{int(total)}</b></p>'
+        '<div class="prev-pozos-ns">'
+        f"{_celda('N', norte)}{_celda('S', sur)}"
+        "</div>"
+        f"{nota}</div>"
+    )
+
+
+def _html_tarjeta_estatus_pozos() -> str:
+    return (
+        '<div class="prev-pozos-kpi prev-pozos-estatus">'
+        '<p class="prev-pozos-kpi-titulo">ESTATUS</p>'
+        '<div class="prev-pozos-leyenda">'
+        '<div><span class="semaforo ok"></span><span>Operativo</span></div>'
+        '<div><span class="semaforo mixto"></span><span>Próximo a mantenimiento '
+        "semestral/bimestral (según periodo)</span></div>"
+        '<div><span class="semaforo paro"></span><span>Fuera de servicio u operación</span></div>'
+        "</div></div>"
+    )
+
+
+def _html_chip_pozo_vista(item: dict) -> str:
+    semaforo = str(item.get("semaforo") or "ok")
+    if semaforo not in {"ok", "mixto", "paro"}:
+        semaforo = "ok"
+    nombre = str(item.get("nombre") or item.get("id") or "—")
+    motivo = str(item.get("motivo") or "")
+    lado = _hemisferio_pozo_vista(item)
+    marca = f" · {lado}" if lado else ""
+    return (
+        f'<span class="mapa-chip {html.escape(semaforo)}" '
+        f'title="{html.escape(motivo or nombre)}">'
+        f"{html.escape(nombre)}{html.escape(marca)}</span>"
+    )
+
+
+def _html_bloque_prefijo_pozos(titulo: str, items: list[dict]) -> str:
+    if items:
+        chips = "".join(_html_chip_pozo_vista(item) for item in items)
+    else:
+        chips = '<span class="mapa-chip vacio">Sin pozos en el recorte</span>'
+    return (
+        f'<div class="prev-pozos-bloque"><div class="prev-pozos-bloque-t">'
+        f"{html.escape(titulo)} · {len(items)}</div>"
+        f'<div class="mapa-chips">{chips}</div></div>'
+    )
+
+
+def _estilo_pozos_vista_previa() -> None:
+    st.markdown(
+        """
+        <style>
+            .prev-pozos-shell {
+                background: #0f172a;
+                color: #e2e8f0;
+                border: 1px solid #334155;
+                border-radius: 14px;
+                padding: 1rem 1.05rem 0.85rem;
+                margin: 0 0 0.85rem;
+            }
+            .prev-pozos-shell h3 {
+                margin: 0 0 0.25rem;
+                color: #f8fafc;
+                font-size: 1.05rem;
+            }
+            .prev-pozos-shell p {
+                margin: 0;
+                color: #94a3b8;
+                font-size: 0.85rem;
+            }
+            .prev-pozos-kpis {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0.65rem;
+                margin: 0 0 0.9rem;
+            }
+            .prev-pozos-kpi {
+                background: #0f172a;
+                border: 1px solid #334155;
+                border-radius: 12px;
+                padding: 0.75rem 0.8rem 0.7rem;
+                min-height: 7.2rem;
+            }
+            .prev-pozos-kpi-titulo {
+                margin: 0;
+                color: #93c5fd;
+                font-size: 0.72rem;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+            .prev-pozos-kpi-total {
+                margin: 0.35rem 0 0.45rem;
+                color: #f8fafc;
+            }
+            .prev-pozos-kpi-total b {
+                font-size: 1.7rem;
+                line-height: 1;
+            }
+            .prev-pozos-ns {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.35rem;
+            }
+            .prev-pozos-ns-celda {
+                background: #111827;
+                border: 1px solid #1e293b;
+                border-radius: 8px;
+                padding: 0.35rem 0.4rem;
+                text-align: center;
+            }
+            .prev-pozos-ns-celda span {
+                display: block;
+                color: #94a3b8;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+            }
+            .prev-pozos-ns-celda b {
+                color: #f8fafc;
+                font-size: 1.05rem;
+            }
+            .prev-pozos-ns-nota {
+                margin: 0.4rem 0 0;
+                color: #64748b;
+                font-size: 0.68rem;
+                line-height: 1.25;
+            }
+            .prev-pozos-estatus .prev-pozos-leyenda {
+                display: grid;
+                gap: 0.45rem;
+                margin-top: 0.55rem;
+            }
+            .prev-pozos-estatus .prev-pozos-leyenda > div {
+                display: flex;
+                gap: 0.45rem;
+                align-items: flex-start;
+                color: #cbd5e1;
+                font-size: 0.78rem;
+                line-height: 1.3;
+            }
+            .prev-pozos-grid {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 0.65rem;
+                margin: 0 0 0.65rem;
+            }
+            .prev-pozos-grid-pga {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 0.65rem;
+            }
+            .prev-pozos-bloque {
+                background: #0f172a;
+                border: 1px solid #334155;
+                border-radius: 12px;
+                padding: 0.7rem 0.75rem 0.65rem;
+                min-height: 110px;
+            }
+            .prev-pozos-bloque-t {
+                color: #93c5fd;
+                font-size: 0.72rem;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                font-weight: 700;
+                margin-bottom: 0.45rem;
+            }
+            @media (max-width: 1100px) {
+                .prev-pozos-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .prev-pozos-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            }
+            @media (max-width: 700px) {
+                .prev-pozos-kpis,
+                .prev-pozos-grid { grid-template-columns: 1fr; }
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_pozos_vista_previa(contexto: dict | None = None) -> None:
+    """Tablero de pozos para Vista Previa: KPIs N/S, simbología y grid por prefijo."""
+    _estilo_pozos_vista_previa()
+    st.markdown(
+        """
+        <div class="prev-pozos-shell">
+            <h3>Clasificación de pozos por zona</h3>
+            <p>Indicadores N/S y estatus operativo según el inventario y los filtros activos de Vista Previa.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    inventario = inventario_inteligente_mapa()
+    inventario, periodo_vista = recortar_inventario_vista_previa(inventario, contexto)
+    if isinstance(contexto, dict):
+        notas = []
+        if periodo_vista:
+            notas.append("El tablero usa el periodo y los filtros activos de Vista Previa.")
+        elif not _filtro_vista_abierto(contexto.get("pozo")) or not _filtro_vista_abierto(contexto.get("sector")):
+            notas.append("El sector o el pozo de Vista Previa recortan este tablero.")
+        if contexto.get("demo"):
+            notas.append("Modo demo activo: el inventario incluye los registros de demostración.")
+        if notas:
+            st.caption(" ".join(notas))
+
+    operativos = [item for item in inventario if item.get("semaforo") == "ok"]
+    fuera = [item for item in inventario if item.get("semaforo") == "paro"]
+    alerta = [item for item in inventario if item.get("semaforo") == "mixto"]
+    n_total, s_total, pend_total = _conteo_ns_pozos_vista(inventario)
+    n_ok, s_ok, pend_ok = _conteo_ns_pozos_vista(operativos)
+    n_paro, s_paro, pend_paro = _conteo_ns_pozos_vista(fuera)
+
+    st.markdown(
+        '<div class="prev-pozos-kpis">'
+        f"{_html_tarjeta_ns_pozos('TOTAL DE POZOS', len(inventario), n_total, s_total, pend_total)}"
+        f"{_html_tarjeta_ns_pozos('POZOS OPERATIVOS', len(operativos), n_ok, s_ok, pend_ok)}"
+        f"{_html_tarjeta_ns_pozos('POZOS FUERA DE OPERACION', len(fuera), n_paro, s_paro, pend_paro)}"
+        f"{_html_tarjeta_estatus_pozos()}"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if alerta:
+        st.caption(
+            f"{len(alerta)} pozo(s) en ámbar: próximo a mantenimiento o en intervención "
+            "según el periodo y el programa cargado."
+        )
+
+    por_zona: dict[str, list[dict]] = {zona_id: [] for _titulo, zona_id in _BLOQUES_POZOS_VISTA}
+    for item in inventario:
+        zona_id = str(item.get("zona_id") or "")
+        if zona_id in por_zona:
+            por_zona[zona_id].append(item)
+
+    principales = [
+        _html_bloque_prefijo_pozos(titulo, por_zona[zona_id])
+        for titulo, zona_id in _BLOQUES_POZOS_VISTA
+        if titulo != "PGA"
+    ]
+    st.markdown(
+        f'<div class="prev-pozos-grid">{"".join(principales)}</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="prev-pozos-grid-pga">'
+        f'{_html_bloque_prefijo_pozos("PGA", por_zona["gallo"])}'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    # Ancla de estado Streamlit sin widgets compartidos con Ubicación y Equipos.
+    st.session_state.setdefault("prev_pozos_tablero", True)
+
+
 def render_visor_mapa_soledad(
     prefijo: str = "mapa",
     contexto: dict | None = None,
@@ -30032,9 +30356,8 @@ def render_vista_previa_admin(jornada: date) -> None:
             )
         except Exception:
             demo_plano = False
-        render_visor_mapa_soledad(
-            prefijo="prev_pozos",
-            contexto={
+        render_pozos_vista_previa(
+            {
                 "pozo": pozo,
                 "sector": sector,
                 "estatus": estatus,
@@ -30048,8 +30371,7 @@ def render_vista_previa_admin(jornada: date) -> None:
                     or bool(str(ot or "").strip())
                 ),
                 "demo": demo_plano,
-            },
-            mostrar_mapa=False,
+            }
         )
         return
     conteo_avance = _conteo_avance_especialidades(filtrada, confirmados)
