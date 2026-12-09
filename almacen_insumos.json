@@ -9217,6 +9217,22 @@
       "tipo_insumo": "Consumible",
       "id": "0b7f49a7e8",
       "registrado": "2026-12-09 16:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-08",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PS Soledad",
+      "insumo_id": "grasa",
+      "insumo": "Grasa",
+      "cantidad": 2.0,
+      "unidad": "Kg",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "5cc47c9e40",
+      "registrado": "2026-12-09 16:07"
     }
   ]
 }
