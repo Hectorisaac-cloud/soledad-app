@@ -8977,6 +8977,38 @@
       "tipo_insumo": "Consumible",
       "id": "0cb8518b53",
       "registrado": "2026-12-09 15:32"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-08",
+      "secuencia": "Act. 5",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "balero-piloto-para-toma-de-fuerza-modelo-sp111hp3",
+      "insumo": "BALERO PILOTO PARA TOMA DE FUERZA MODELO SP111HP3",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "2b512a75bf",
+      "registrado": "2026-12-09 15:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-08",
+      "secuencia": "Act. 5",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "1 TOMA DE FUERZA DE OPS\n1 RETEN DE CIGUEÑAL OPS \n1 POLEO DE 4 PULGADAS OPS",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "ad3dee4185",
+      "registrado": "2026-12-09 15:38"
     }
   ]
 }
