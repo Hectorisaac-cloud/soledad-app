@@ -25136,6 +25136,7 @@ def _restablecer_filtros_vista_previa(desde: date, hasta: date, jornada: str = "
     st.session_state["adm_m_f_ot"] = ""
     for clave in ("adm_m_f_pozo", "adm_m_f_estatus", "adm_m_f_sector", "adm_m_f_cuadrilla"):
         st.session_state[clave] = "Todos"
+    st.session_state["prev_seguimiento"] = None
 
 
 def _restablecer_filtros_revision() -> None:
@@ -27347,6 +27348,231 @@ def _resumen_auditoria_periodo(tabla: pd.DataFrame) -> tuple[int, int, int]:
     return programados, total - programados, total
 
 
+def _especialidad_avance_fila(fila) -> str:
+    """ELÉCTRICOS / INSTRUMENTOS / UBM a partir de la cuadrilla o del tipo de actividad."""
+    grupo = grupo_actividades_cuadrilla(str(fila.get("CUADRILLA") or ""))
+    if grupo == "ELECTRICO":
+        return "electricos"
+    if grupo == "INSTRUMENTOS":
+        return "instrumentos"
+    if grupo in {"MECANICOS", "MONTAJE", "SOLDADURA"}:
+        return "ubm"
+    texto = " ".join(
+        parte
+        for parte in (
+            _texto_celda_admin(fila.get("TIPO DE ACTIVIDAD")),
+            _texto_celda_admin(fila.get("ACTIVIDAD CORTA")),
+            _texto_celda_admin(fila.get("EQUIPO")),
+            _texto_celda_admin(fila.get("EQUIPO/UBICACIÓN")),
+        )
+        if parte
+    )
+    plano = _sin_acentos(texto).casefold()
+    if "instrument" in plano:
+        return "instrumentos"
+    if any(token in plano for token in ("electric", "tablero", "tierra fisica", "cable")):
+        return "electricos"
+    return "ubm"
+
+
+def _conteo_avance_especialidades(df: pd.DataFrame, confirmados: set[str]) -> dict[str, int]:
+    conteo = {"electricos": 0, "instrumentos": 0, "ubm": 0, "no_programados": 0}
+    if df is None or df.empty:
+        return conteo
+    for _, fila in df.iterrows():
+        if _clase_conciliacion_vista(fila, confirmados) == "Programado":
+            especialidad = _especialidad_avance_fila(fila)
+            if especialidad not in conteo:
+                especialidad = "ubm"
+            conteo[especialidad] = int(conteo.get(especialidad) or 0) + 1
+        else:
+            conteo["no_programados"] += 1
+    return conteo
+
+
+def _figura_avance_mantenimientos(conteo: dict[str, int]):
+    electricos = int(conteo.get("electricos") or 0)
+    instrumentos = int(conteo.get("instrumentos") or 0)
+    ubm = int(conteo.get("ubm") or 0)
+    no_programados = int(conteo.get("no_programados") or 0)
+    total = electricos + instrumentos + ubm + no_programados
+    figura = go.Figure()
+    figura.add_trace(
+        go.Bar(
+            name="ELÉCTRICOS",
+            x=["PROGRAMADOS"],
+            y=[electricos],
+            marker_color="#38bdf8",
+            text=[str(electricos)],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+    figura.add_trace(
+        go.Bar(
+            name="INSTRUMENTOS",
+            x=["PROGRAMADOS"],
+            y=[instrumentos],
+            marker_color="#c4b5fd",
+            text=[str(instrumentos)],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+    figura.add_trace(
+        go.Bar(
+            name="UBM",
+            x=["PROGRAMADOS"],
+            y=[ubm],
+            marker_color="#86efac",
+            text=[str(ubm)],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+    figura.add_trace(
+        go.Bar(
+            name="No programados",
+            x=["NO PROGRAMADOS"],
+            y=[no_programados],
+            marker_color="#fbbf24",
+            text=[str(no_programados)],
+            textposition="outside",
+            cliponaxis=False,
+            showlegend=False,
+        )
+    )
+    figura.add_trace(
+        go.Bar(
+            name="Total",
+            x=["TOTAL"],
+            y=[total],
+            marker_color="#93c5fd",
+            text=[str(total)],
+            textposition="outside",
+            cliponaxis=False,
+            showlegend=False,
+        )
+    )
+    tope = max(electricos, instrumentos, ubm, no_programados, total, 1) * 1.28
+    figura.update_layout(
+        barmode="group",
+        height=280,
+        margin=dict(l=8, r=8, t=36, b=8),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color="#e2e8f0",
+        title="Avance de mantenimientos",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=11)),
+        yaxis=dict(rangemode="tozero", range=[0, tope]),
+        bargap=0.28,
+        bargroupgap=0.08,
+    )
+    figura.update_traces(textfont=dict(color="#e2e8f0", size=12))
+    return figura
+
+
+def _mes_clave_periodo_vista(desde: date, hasta: date) -> tuple[str, int, int]:
+    """El seguimiento del programa se lee por el mes final del periodo filtrado."""
+    referencia = hasta if isinstance(hasta, date) else desde
+    if not isinstance(referencia, date):
+        referencia = date.today()
+    return clave_mes(referencia.year, referencia.month), referencia.year, referencia.month
+
+
+def _filtrar_cruce_vista_previa(
+    cruce: list[dict],
+    *,
+    desde: date | None = None,
+    hasta: date | None = None,
+    pozo: str = "Todos",
+    sector: str = "Todos",
+    cuadrilla: str = "Todos",
+    estatus: str = "Todos",
+) -> list[dict]:
+    """Recorta el cruce del programa con los filtros de Vista Previa cuando aplican."""
+    if not cruce:
+        return []
+    vista = list(cruce)
+    if isinstance(desde, date) and isinstance(hasta, date):
+        recortados = []
+        for item in vista:
+            dia = _dia_calendario(item.get("fecha")) or parsear_fecha_valor(item.get("fecha"))
+            if dia is None or (desde <= dia <= hasta):
+                recortados.append(item)
+        vista = recortados
+    if not _filtro_vista_abierto(pozo):
+        texto = str(pozo or "").strip()
+        plano = clave_pozo_plana(texto) or _sin_acentos(texto).casefold()
+        filtrados = []
+        for item in vista:
+            candidatos = [
+                item.get("codigo"),
+                item.get("equipo"),
+                item.get("canon"),
+                item.get("ubicacion"),
+            ]
+            registro = item.get("bitacora") if isinstance(item.get("bitacora"), dict) else None
+            if registro:
+                candidatos.append(registro.get("pozo"))
+            unidos = " ".join(str(valor or "") for valor in candidatos)
+            if plano and (
+                plano in clave_pozo_plana(unidos)
+                or plano in _sin_acentos(unidos).casefold()
+            ):
+                filtrados.append(item)
+                continue
+            ficha = {
+                "nombre": str(item.get("codigo") or item.get("equipo") or ""),
+                "id": str(item.get("codigo") or ""),
+                "sector": str(item.get("sector") or ""),
+            }
+            try:
+                if _texto_coincide_pozo(texto, ficha):
+                    filtrados.append(item)
+            except Exception:
+                pass
+        vista = filtrados
+    if not _filtro_vista_abierto(sector):
+        objetivo = _sin_acentos(str(sector or "")).casefold()
+        vista = [
+            item
+            for item in vista
+            if objetivo
+            and objetivo
+            in _sin_acentos(
+                " ".join(
+                    str(valor or "")
+                    for valor in (
+                        item.get("sector"),
+                        item.get("origen"),
+                        item.get("slot"),
+                        item.get("equipo"),
+                        item.get("codigo"),
+                    )
+                )
+            ).casefold()
+        ]
+    if not _filtro_vista_abierto(cuadrilla):
+        objetivo = clave_cuadrilla_oficial(str(cuadrilla or ""))
+        filtrados = []
+        for item in vista:
+            registro = item.get("bitacora") if isinstance(item.get("bitacora"), dict) else None
+            if not registro:
+                if item.get("estado") != "confirmada":
+                    filtrados.append(item)
+                continue
+            if clave_cuadrilla_oficial(str(registro.get("cuadrilla") or "")) == objetivo:
+                filtrados.append(item)
+        vista = filtrados
+    clave_estatus = _sin_acentos(estatus or "Todos").strip().casefold()
+    if clave_estatus == "programados":
+        vista = [item for item in vista if item.get("estado") == "confirmada"]
+    elif clave_estatus in {"no programados", "no programado"}:
+        vista = []
+    return vista
+
+
 def _contar_avance_admin(df: pd.DataFrame) -> tuple[int, int, int]:
     return _resumen_auditoria_periodo(_tabla_auditoria_periodo(df))
 
@@ -29425,7 +29651,14 @@ def _columna_seguimiento(titulo: str, items: list[dict], realizado: bool) -> Non
     st.markdown(f'<div class="seg-lista">{filas}</div>', unsafe_allow_html=True)
 
 
-def render_tarjeta_seguimiento(cruce: list[dict], mes_clave: str) -> None:
+def render_tarjeta_seguimiento(
+    cruce: list[dict],
+    mes_clave: str,
+    *,
+    prefijo: str = "seg",
+    estado_clave: str = "entrada_seguimiento",
+    limpiar_verificacion: bool = True,
+) -> None:
     with st.container(border=True):
         st.markdown('<p class="entrada-tarjeta-titulo">SEGUIMIENTO</p>', unsafe_allow_html=True)
         st.caption("Realizados ya conciliados y pendientes del programa, por especialidad.")
@@ -29443,32 +29676,45 @@ def render_tarjeta_seguimiento(cruce: list[dict], mes_clave: str) -> None:
                 )
                 if st.button(
                     "Ver seguimiento",
-                    key=f"seg_abrir_{clave}_{mes_clave}",
+                    key=f"{prefijo}_abrir_{clave}_{mes_clave}",
                     use_container_width=True,
                 ):
-                    st.session_state.entrada_seguimiento = clave
-                    st.session_state.entrada_verificacion = None
+                    st.session_state[estado_clave] = clave
+                    if limpiar_verificacion:
+                        st.session_state.entrada_verificacion = None
                     st.rerun()
 
 
-def render_detalle_seguimiento(mes_clave: str, anio: int, mes: int, especialidad: str) -> None:
+def render_detalle_seguimiento(
+    mes_clave: str,
+    anio: int,
+    mes: int,
+    especialidad: str,
+    *,
+    cruce: list[dict] | None = None,
+    avisos: list[str] | None = None,
+    prefijo: str = "seg",
+    estado_clave: str = "entrada_seguimiento",
+    texto_volver: str = "← Volver a MANTENIMIENTOS PROGRAMADOS",
+) -> None:
     titulo = _titulo_especialidad_verificacion(especialidad)
     if st.button(
-        "← Volver a MANTENIMIENTOS PROGRAMADOS",
-        key="seg_volver_programados",
+        texto_volver,
+        key=f"{prefijo}_volver_{especialidad}_{mes_clave}",
         use_container_width=True,
     ):
-        st.session_state.entrada_seguimiento = None
+        st.session_state[estado_clave] = None
         st.rerun()
     st.caption(f"Mes seleccionado: {etiqueta_mes(mes_clave)}.")
     st.markdown(
         f'<p class="entrada-tarjeta-titulo">{html.escape(titulo)} - SEGUIMIENTO</p>',
         unsafe_allow_html=True,
     )
-    cruce, avisos = _cruce_verificacion(mes_clave, anio, mes)
-    for texto in avisos:
+    if cruce is None or avisos is None:
+        cruce, avisos = _cruce_verificacion(mes_clave, anio, mes)
+    for texto in avisos or []:
         st.warning(texto)
-    realizados, por_realizar = _partes_seguimiento(cruce, especialidad)
+    realizados, por_realizar = _partes_seguimiento(cruce or [], especialidad)
     total = len(realizados) + len(por_realizar)
     st.markdown(
         f'<div class="seg-total"><b>{total}</b><span>Programados del mes</span></div>',
@@ -29789,28 +30035,75 @@ def render_vista_previa_admin(jornada: date) -> None:
             mostrar_mapa=False,
         )
         return
-    auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
-    programados, imprevistos, total = _resumen_auditoria_periodo(auditoria)
+    conteo_avance = _conteo_avance_especialidades(filtrada, confirmados)
+    programados = (
+        int(conteo_avance["electricos"])
+        + int(conteo_avance["instrumentos"])
+        + int(conteo_avance["ubm"])
+    )
+    imprevistos = int(conteo_avance["no_programados"])
+    total = programados + imprevistos
+    mes_clave_seg, anio_seg, mes_seg = _mes_clave_periodo_vista(desde, hasta)
+    especialidades_seg = {codigo for codigo, _titulo in _ESPECIALIDADES_VERIFICACION}
+    detalle_seg = st.session_state.get("prev_seguimiento")
+    _estilo_entrada_datos()
+    if detalle_seg in especialidades_seg:
+        cruce_detalle, avisos_detalle = _cruce_verificacion(mes_clave_seg, anio_seg, mes_seg)
+        cruce_detalle = _filtrar_cruce_vista_previa(
+            cruce_detalle,
+            desde=desde,
+            hasta=hasta,
+            pozo=pozo,
+            sector=sector,
+            cuadrilla=cuadrilla,
+            estatus=estatus,
+        )
+        render_detalle_seguimiento(
+            mes_clave_seg,
+            anio_seg,
+            mes_seg,
+            detalle_seg,
+            cruce=cruce_detalle,
+            avisos=avisos_detalle,
+            prefijo="prev_seg",
+            estado_clave="prev_seguimiento",
+            texto_volver="← Volver a AVANCE DE MANTENIMIENTOS",
+        )
+        return
     m1, m2, m3 = st.columns(3)
     m1.metric("Programados", programados)
     m2.metric("No programados", imprevistos)
     m3.metric("Total", total)
-    avance = go.Figure(
-        go.Bar(
-            x=["Programados", "No programados", "Total"],
-            y=[programados, imprevistos, total],
-            marker_color=["#86efac", "#fbbf24", "#93c5fd"],
+    st.plotly_chart(
+        _figura_avance_mantenimientos(conteo_avance),
+        use_container_width=True,
+        key="adm_m_chart_avance",
+    )
+    cruce_seg, avisos_seg = _cruce_verificacion(mes_clave_seg, anio_seg, mes_seg)
+    for aviso in avisos_seg:
+        st.warning(aviso)
+    cruce_seg = _filtrar_cruce_vista_previa(
+        cruce_seg,
+        desde=desde,
+        hasta=hasta,
+        pozo=pozo,
+        sector=sector,
+        cuadrilla=cuadrilla,
+        estatus=estatus,
+    )
+    if desde.month != hasta.month or desde.year != hasta.year:
+        st.caption(
+            f"SEGUIMIENTO usa el programa de {etiqueta_mes(mes_clave_seg)} "
+            f"(mes final del periodo {desde.strftime('%d/%m/%Y')} – {hasta.strftime('%d/%m/%Y')})."
         )
+    render_tarjeta_seguimiento(
+        cruce_seg,
+        mes_clave_seg,
+        prefijo="prev_seg",
+        estado_clave="prev_seguimiento",
+        limpiar_verificacion=False,
     )
-    avance.update_layout(
-        height=190,
-        margin=dict(l=8, r=8, t=28, b=8),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font_color="#e2e8f0",
-        title="Avance de mantenimientos",
-    )
-    st.plotly_chart(avance, use_container_width=True, key="adm_m_chart_avance")
+    auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
     with st.expander("Verificar actividades del periodo"):
         st.caption(
             f"{programados} programadas · {imprevistos} no programadas · {total} en total."
