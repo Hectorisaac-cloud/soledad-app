@@ -28755,6 +28755,21 @@ def _estilo_entrada_datos() -> None:
                 font-weight: 700;
                 letter-spacing: 0.03em;
             }
+            .vinc-item .fecha-prog {
+                display: block;
+                margin-top: 0.2rem;
+                color: #fcd34d;
+                font-weight: 700;
+                font-size: 0.86rem;
+            }
+            .vinc-item .marca-dup {
+                display: inline-block;
+                margin-top: 0.25rem;
+                color: #fde68a;
+                font-size: 0.7rem;
+                font-weight: 700;
+                letter-spacing: 0.02em;
+            }
             .verif-dato {
                 margin: 0.28rem 0;
                 color: #e2e8f0;
@@ -29190,6 +29205,9 @@ def _normalizar_actividad_conciliacion(
         "slot": slot,
         "origen": _etiqueta_origen_conciliacion(slot, ubicacion or str(fila.get("ubicacion_programa") or "")),
         "fuente": fuente,
+        # Metadatos de lectura (solo visualización; no entran en la firma/id de conciliación).
+        "hoja": _texto_actividad(fila.get("hoja")),
+        "programa": _texto_actividad(fila.get("programa")),
         "codigo": codigo,
         "equipo": equipo or codigo,
         "actividad": actividad or tipo,
@@ -29983,6 +30001,32 @@ def _ordenar_programadas_vinculacion(actividades: list[dict], registro: dict | N
     return sorted(actividades or [], key=lambda item: _puntaje_afin_vinculacion(item, registro))
 
 
+def _clave_pareja_programada_vinculacion(item: dict) -> tuple[str, str, str]:
+    """Misma ubicación/equipo/actividad; la fecha programada puede diferir."""
+    return (
+        _norm_clave_reporte_ejecutivo(item.get("codigo")),
+        _norm_clave_reporte_ejecutivo(item.get("equipo")),
+        _norm_clave_reporte_ejecutivo(item.get("actividad") or item.get("tipo")),
+    )
+
+
+def _texto_origen_programada_vinculacion(item: dict) -> str:
+    partes = [
+        str(item.get("origen") or "").strip(),
+        str(item.get("fuente") or "").strip(),
+    ]
+    programa = str(item.get("programa") or "").strip()
+    hoja = str(item.get("hoja") or "").strip()
+    if programa:
+        partes.append(programa)
+    elif hoja:
+        partes.append(f"Hoja {hoja}")
+    nro = str(item.get("nro") or "").strip()
+    if nro:
+        partes.append(f"N° {nro}")
+    return " · ".join(parte for parte in partes if parte) or "Programa"
+
+
 def _html_tarjeta_registro_vinculacion(
     registro: dict,
     *,
@@ -30007,7 +30051,12 @@ def _html_tarjeta_registro_vinculacion(
     )
 
 
-def _html_tarjeta_programada_vinculacion(item: dict, registro: dict | None = None) -> str:
+def _html_tarjeta_programada_vinculacion(
+    item: dict,
+    registro: dict | None = None,
+    *,
+    similar: bool = False,
+) -> str:
     afin = ""
     if isinstance(registro, dict):
         pozo_ok, delta, _ = _puntaje_afin_vinculacion(item, registro)
@@ -30015,13 +30064,20 @@ def _html_tarjeta_programada_vinculacion(item: dict, registro: dict | None = Non
             afin = " · Coincidencia de pozo/ubicación"
         if isinstance(delta, int) and delta < 9999:
             afin += f" · {_texto_delta_conciliacion(delta)}"
+    fecha = _fecha_visible_conciliacion(item.get("fecha")) or "—"
+    origen = _texto_origen_programada_vinculacion(item)
+    aviso_dup = (
+        '<div class="marca-dup">Misma ubicación/equipo · otra fecha en el programa</div>'
+        if similar
+        else ""
+    )
     return (
         f'<div class="vinc-item">'
         f"<b>{html.escape(_texto_codigo_equipo_seguimiento(item))}</b><br>"
         f'{html.escape(str(item.get("actividad") or item.get("tipo") or "—"))}<br>'
-        f'<span class="meta">Programada: '
-        f'{html.escape(_fecha_visible_conciliacion(item.get("fecha")) or "—")}'
-        f"{html.escape(afin)}</span></div>"
+        f'<span class="fecha-prog">Fecha programada: {html.escape(fecha)}</span>'
+        f'<span class="meta">{html.escape(origen)}{html.escape(afin)}</span>'
+        f"{aviso_dup}</div>"
     )
 
 
@@ -30175,10 +30231,19 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
             if not programadas:
                 st.info("No hay actividades programadas pendientes en esta especialidad.")
             else:
+                pares = {}
+                for item in programadas:
+                    clave_par = _clave_pareja_programada_vinculacion(item)
+                    pares[clave_par] = pares.get(clave_par, 0) + 1
                 for item in programadas:
                     ident = str(item.get("id") or "")
+                    similar = pares.get(_clave_pareja_programada_vinculacion(item), 0) > 1
                     st.markdown(
-                        _html_tarjeta_programada_vinculacion(item, registro_sel),
+                        _html_tarjeta_programada_vinculacion(
+                            item,
+                            registro_sel,
+                            similar=similar,
+                        ),
                         unsafe_allow_html=True,
                     )
                     etiqueta = "Seleccionada" if ident == sel_prog else "Seleccionar"
@@ -30210,8 +30275,21 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
                 st.caption("Elige una actividad registrada.")
             if prog_sel:
                 st.markdown("**Programada**")
+                similar_sel = (
+                    sum(
+                        1
+                        for item in programadas
+                        if _clave_pareja_programada_vinculacion(item)
+                        == _clave_pareja_programada_vinculacion(prog_sel)
+                    )
+                    > 1
+                )
                 st.markdown(
-                    _html_tarjeta_programada_vinculacion(prog_sel, registro_sel),
+                    _html_tarjeta_programada_vinculacion(
+                        prog_sel,
+                        registro_sel,
+                        similar=similar_sel,
+                    ),
                     unsafe_allow_html=True,
                 )
             else:
