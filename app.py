@@ -86,6 +86,7 @@ EXTENSIONES_PROGRAMA_EXCEL = (".xlsx", ".xls", ".xlsm")
 ALMACEN_FILE = "almacen_insumos.json"
 UBICACIONES_FILE = "ubicaciones_equipos.json"
 UBICACIONES_EXCEL_DIR = "ubicacion_equipo"
+UBICACION_MCI_FILE = os.path.join(UBICACIONES_EXCEL_DIR, "UBICACION Y MCI.xlsx")
 MAPA_DIR = "mapa"
 MAPA_SOLEDAD_NOMBRE = "mapa_soledad.pdf"
 MAPA_SOLEDAD_FILE = os.path.join(MAPA_DIR, MAPA_SOLEDAD_NOMBRE)
@@ -19413,35 +19414,285 @@ _BLOQUES_POZOS_VISTA = (
     ("PC", "coyotes"),
     ("PGA", "gallo"),
 )
-# Asignación editable N/S. Vacío = pendiente de definir en un paso posterior.
-# Prioridad: id de ficha → nombre plano → zona_id.
-_HEMISFERIO_POZO_POR_ID: dict[str, str] = {}
-_HEMISFERIO_POZO_POR_NOMBRE: dict[str, str] = {}
-_HEMISFERIO_POZO_POR_ZONA: dict[str, str] = {
-    # Provisional y fácil de completar: soledad-norte suele leerse como Norte.
-    "soledad-norte": "N",
-}
+def ruta_ubicacion_mci() -> str:
+    """Localiza UBICACION Y MCI.xlsx en ubicacion_equipo/, junto al inventario."""
+    if os.path.isfile(UBICACION_MCI_FILE):
+        return UBICACION_MCI_FILE
+    if not os.path.isdir(UBICACIONES_EXCEL_DIR):
+        return ""
+    try:
+        nombres = os.listdir(UBICACIONES_EXCEL_DIR)
+    except OSError:
+        return ""
+    for nombre in nombres:
+        if nombre.startswith("~$"):
+            continue
+        if not nombre.lower().endswith((".xlsx", ".xls", ".xlsm")):
+            continue
+        plano = re.sub(r"[^A-Z0-9]", "", _sin_acentos(nombre).upper())
+        if "UBICACIONYMCI" in plano:
+            return os.path.join(UBICACIONES_EXCEL_DIR, nombre)
+    return ""
+
+
+def _texto_celda_ns(valor) -> str:
+    if valor is None:
+        return ""
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    texto = " ".join(str(valor).split())
+    if texto.casefold() in {"nan", "none", "nat"}:
+        return ""
+    return texto
+
+
+def _zona_sector_ns(valor) -> str:
+    texto = _sin_acentos(_texto_celda_ns(valor)).upper()
+    texto = re.sub(r"[^A-Z]", "", texto)
+    if texto in {"NORTE", "N", "NTE", "NORTH"}:
+        return "NORTE"
+    if texto in {"SUR", "S", "SOUTH"}:
+        return "SUR"
+    return ""
+
+
+def _claves_cruce_ns(valor) -> set[str]:
+    """ID_UBICACION normalizado: mayúsculas, sin guiones ni espacios extras."""
+    texto = _texto_celda_ns(valor).upper()
+    if not texto:
+        return set()
+    claves: set[str] = set()
+    plana = clave_pozo_plana(texto)
+    if plana:
+        claves.add(plana)
+    normal = clave_ubicacion_normalizada(texto)
+    if normal:
+        claves.add(normal)
+    canon = nombre_canonico_ubicacion(texto)
+    if canon:
+        claves.add(canon)
+        normal_canon = clave_ubicacion_normalizada(canon)
+        if normal_canon:
+            claves.add(normal_canon)
+    if plana.startswith("MPA") and len(plana) > 3 and plana[3].isdigit():
+        claves |= _claves_cruce_ns("PA" + plana[3:])
+    return {clave for clave in claves if clave}
+
+
+def _filas_ubicacion_mci_openpyxl(ruta: str) -> list[dict]:
+    from openpyxl import load_workbook
+
+    libro = load_workbook(ruta, data_only=True, read_only=True)
+    try:
+        hoja = libro[libro.sheetnames[0]]
+        filas = [list(fila) for fila in hoja.iter_rows(values_only=True)]
+    finally:
+        libro.close()
+    if len(filas) < 4:
+        return []
+    encabezado_idx = 3
+    titulos = [_texto_celda_ns(valor).upper() for valor in filas[encabezado_idx]]
+    if "ID_UBICACION" not in titulos:
+        for indice, fila in enumerate(filas[:8]):
+            nombres = [_texto_celda_ns(valor).upper() for valor in fila]
+            if "ID_UBICACION" in nombres:
+                encabezado_idx = indice
+                titulos = nombres
+                break
+    posiciones = {nombre: idx for idx, nombre in enumerate(titulos) if nombre}
+    if "ID_UBICACION" not in posiciones or "ZONA_SECTOR" not in posiciones:
+        return []
+    salida = []
+    for fila in filas[encabezado_idx + 1 :]:
+        def celda(columna: str):
+            idx = posiciones.get(columna)
+            if idx is None or idx >= len(fila):
+                return ""
+            return fila[idx]
+
+        ident = _texto_celda_ns(celda("ID_UBICACION"))
+        if not ident:
+            continue
+        salida.append(
+            {
+                "id": ident,
+                "nombre": _texto_celda_ns(celda("NOMBRE_UBICACION")),
+                "zona_sector": _zona_sector_ns(celda("ZONA_SECTOR")),
+                "tipo_unidad": _texto_celda_ns(celda("TIPO_UNIDAD")),
+                "familia_mci": _texto_celda_ns(celda("FAMILIA_MCI")),
+                "activa": _texto_celda_ns(celda("ACTIVA_EN_PERIODO")),
+            }
+        )
+    return salida
+
+
+def _filas_ubicacion_mci_pandas(ruta: str) -> list[dict]:
+    tabla = pd.read_excel(ruta, header=3, engine="openpyxl")
+    if tabla is None or tabla.empty:
+        return []
+    tabla.columns = [str(col).strip().upper() for col in tabla.columns]
+    if "ID_UBICACION" not in tabla.columns:
+        return []
+    salida = []
+    for _, fila in tabla.iterrows():
+        ident = _texto_celda_ns(fila.get("ID_UBICACION"))
+        if not ident:
+            continue
+        salida.append(
+            {
+                "id": ident,
+                "nombre": _texto_celda_ns(fila.get("NOMBRE_UBICACION")),
+                "zona_sector": _zona_sector_ns(fila.get("ZONA_SECTOR")),
+                "tipo_unidad": _texto_celda_ns(fila.get("TIPO_UNIDAD")),
+                "familia_mci": _texto_celda_ns(fila.get("FAMILIA_MCI")),
+                "activa": _texto_celda_ns(fila.get("ACTIVA_EN_PERIODO")),
+            }
+        )
+    return salida
+
+
+def _leer_filas_ubicacion_mci(ruta: str) -> list[dict]:
+    """Lee el Excel aunque OneDrive lo tenga bloqueado. No propaga el error al tablero."""
+    import time
+
+    ultimo = None
+    for intento in range(4):
+        origen = ruta
+        try:
+            origen = _copia_excel_legible(ruta)
+        except Exception:
+            origen = ruta
+        try:
+            filas = _filas_ubicacion_mci_openpyxl(origen)
+            if filas:
+                return filas
+        except Exception as exc:
+            ultimo = exc
+        try:
+            filas = _filas_ubicacion_mci_pandas(origen)
+            if filas:
+                return filas
+        except Exception as exc:
+            ultimo = exc
+        if origen != ruta:
+            try:
+                filas = _filas_ubicacion_mci_openpyxl(ruta)
+                if filas:
+                    return filas
+            except Exception as exc:
+                ultimo = exc
+        time.sleep(0.12 * (intento + 1))
+    if ultimo:
+        raise ultimo
+    return []
+
+
+@st.cache_data(show_spinner=False)
+def _clasificacion_ns_ubicaciones(ruta: str, mtime: float, peso: int) -> dict:
+    """Clasificación NORTE/SUR indexada por ID_UBICACION normalizado."""
+    del peso
+    try:
+        filas = _leer_filas_ubicacion_mci(ruta)
+    except Exception as exc:
+        return {"claves": {}, "ubicaciones": [], "error": str(exc), "mtime": mtime}
+    claves: dict[str, str] = {}
+    ubicaciones = []
+    for fila in filas:
+        sector = fila.get("zona_sector") or ""
+        claves_fila = sorted(_claves_cruce_ns(fila.get("id")))
+        ubicaciones.append(
+            {
+                "id": fila.get("id") or "",
+                "nombre": fila.get("nombre") or "",
+                "zona_sector": sector,
+                "claves": claves_fila,
+            }
+        )
+        if sector not in {"NORTE", "SUR"}:
+            continue
+        for clave in claves_fila:
+            previo = claves.get(clave)
+            if previo and previo != sector:
+                continue
+            claves[clave] = sector
+    return {"claves": claves, "ubicaciones": ubicaciones, "error": "", "mtime": mtime}
+
+
+def cargar_clasificacion_ns() -> dict:
+    ruta = ruta_ubicacion_mci()
+    if not ruta or not os.path.isfile(ruta):
+        return {"claves": {}, "ubicaciones": [], "error": "No está ubicacion_equipo/UBICACION Y MCI.xlsx."}
+    mtime, peso = _firma_archivo(ruta)
+    try:
+        return _clasificacion_ns_ubicaciones(os.path.abspath(ruta), mtime, peso)
+    except Exception as exc:
+        return {"claves": {}, "ubicaciones": [], "error": str(exc)}
+
+
+def clasificacion_ns_de_ubicacion(item: dict, mapa: dict | None = None, fichas: dict | None = None) -> str:
+    """NORTE, SUR o vacío si la ubicación no aparece en UBICACION Y MCI.xlsx."""
+    if not isinstance(item, dict):
+        return ""
+    datos = mapa if isinstance(mapa, dict) else cargar_clasificacion_ns()
+    claves_mapa = datos.get("claves") if isinstance(datos.get("claves"), dict) else datos
+    if not isinstance(claves_mapa, dict) or not claves_mapa:
+        return ""
+    textos = [item.get("id"), item.get("nombre")]
+    textos.extend(item.get("aliases") or [])
+    ficha = None
+    if isinstance(fichas, dict):
+        ficha = fichas.get(str(item.get("id") or ""))
+        if not isinstance(ficha, dict):
+            nombre = str(item.get("nombre") or "")
+            ficha = next(
+                (
+                    valor
+                    for valor in fichas.values()
+                    if isinstance(valor, dict) and str(valor.get("nombre") or "") == nombre
+                ),
+                None,
+            )
+    if isinstance(ficha, dict):
+        textos.extend([ficha.get("id"), ficha.get("nombre")])
+        textos.extend(ficha.get("aliases") or [])
+    for texto in textos:
+        for clave in _claves_cruce_ns(texto):
+            sector = str(claves_mapa.get(clave) or "").strip().upper()
+            if sector in {"NORTE", "SUR"}:
+                return sector
+    return ""
+
+
+def asignar_clasificacion_ns(items: list[dict]) -> list[dict]:
+    mapa = cargar_clasificacion_ns()
+    try:
+        fichas = (cargar_ubicaciones().get("fichas") or {})
+    except Exception:
+        fichas = {}
+    salida = []
+    for item in items or []:
+        copia = dict(item)
+        copia["zona_sector"] = clasificacion_ns_de_ubicacion(copia, mapa, fichas)
+        salida.append(copia)
+    return salida
 
 
 def _hemisferio_pozo_vista(item: dict) -> str:
-    """Devuelve N, S o cadena vacía si todavía no hay asignación definitiva."""
+    """Devuelve N, S o cadena vacía si la ubicación no tiene clasificación N/S."""
     if not isinstance(item, dict):
         return ""
-    for fuente, mapa in (
-        (str(item.get("id") or "").strip().casefold(), _HEMISFERIO_POZO_POR_ID),
-        (clave_pozo_plana(item.get("nombre") or item.get("id") or ""), _HEMISFERIO_POZO_POR_NOMBRE),
-        (str(item.get("zona_id") or "").strip().casefold(), _HEMISFERIO_POZO_POR_ZONA),
-    ):
-        if not fuente:
-            continue
-        valor = str(mapa.get(fuente) or "").strip().upper()
-        if valor in {"N", "S"}:
-            return valor
+    sector = str(item.get("zona_sector") or "").strip().upper()
+    if not sector:
+        sector = clasificacion_ns_de_ubicacion(item)
+    if sector == "NORTE":
+        return "N"
+    if sector == "SUR":
+        return "S"
     return ""
 
 
 def _conteo_ns_pozos_vista(items: list[dict]) -> tuple[int, int, int]:
-    """(N, S, sin_asignar). La asignación N/S se completa después en los mapas editables."""
+    """(NORTE, SUR, sin clasificar) según UBICACION Y MCI.xlsx."""
     norte = sur = pendientes = 0
     for item in items or []:
         lado = _hemisferio_pozo_vista(item)
@@ -19464,20 +19715,20 @@ def _html_tarjeta_ns_pozos(titulo: str, total: int, norte: int, sur: int, pendie
     nota = ""
     if pendientes:
         nota = (
-            f'<p class="prev-pozos-ns-nota">{pendientes} sin asignación N/S '
-            "(se afinará después).</p>"
+            f'<p class="prev-pozos-ns-nota">{pendientes} sin clasificar '
+            "(no aparecen en UBICACION Y MCI.xlsx).</p>"
         )
     elif not norte and not sur:
         nota = (
-            '<p class="prev-pozos-ns-nota">N/S pendiente de clasificación '
-            "(estructura lista para editar).</p>"
+            '<p class="prev-pozos-ns-nota">Sin clasificación NORTE/SUR '
+            "en el recorte actual.</p>"
         )
     return (
         '<div class="prev-pozos-kpi">'
         f'<p class="prev-pozos-kpi-titulo">{html.escape(titulo)}</p>'
         f'<p class="prev-pozos-kpi-total"><b>{int(total)}</b></p>'
         '<div class="prev-pozos-ns">'
-        f"{_celda('N', norte)}{_celda('S', sur)}"
+        f"{_celda('NORTE', norte)}{_celda('SUR', sur)}"
         "</div>"
         f"{nota}</div>"
     )
@@ -19502,13 +19753,42 @@ def _html_chip_pozo_vista(item: dict) -> str:
         semaforo = "ok"
     nombre = str(item.get("nombre") or item.get("id") or "—")
     motivo = str(item.get("motivo") or "")
-    lado = _hemisferio_pozo_vista(item)
-    marca = f" · {lado}" if lado else ""
+    sector = str(item.get("zona_sector") or "").strip().upper()
+    if sector not in {"NORTE", "SUR"}:
+        lado = _hemisferio_pozo_vista(item)
+        sector = "NORTE" if lado == "N" else "SUR" if lado == "S" else "SIN CLASIFICAR"
+    marca = f" · {sector}"
+    titulo = " · ".join(parte for parte in (motivo or nombre, sector) if parte)
     return (
         f'<span class="mapa-chip {html.escape(semaforo)}" '
-        f'title="{html.escape(motivo or nombre)}">'
+        f'title="{html.escape(titulo)}">'
         f"{html.escape(nombre)}{html.escape(marca)}</span>"
     )
+
+
+def _html_grupos_prefijo_pozos(items: list[dict]) -> str:
+    por_zona: dict[str, list[dict]] = {zona_id: [] for _titulo, zona_id in _BLOQUES_POZOS_VISTA}
+    otras = []
+    for item in items or []:
+        zona_id = str(item.get("zona_id") or "")
+        if zona_id in por_zona:
+            por_zona[zona_id].append(item)
+        else:
+            otras.append(item)
+    principales = [
+        _html_bloque_prefijo_pozos(titulo, por_zona[zona_id])
+        for titulo, zona_id in _BLOQUES_POZOS_VISTA
+        if titulo != "PGA"
+    ]
+    salida = f'<div class="prev-pozos-grid">{"".join(principales)}</div>'
+    salida += (
+        '<div class="prev-pozos-grid-pga">'
+        f'{_html_bloque_prefijo_pozos("PGA", por_zona["gallo"])}'
+        "</div>"
+    )
+    if otras:
+        salida += _html_bloque_prefijo_pozos("OTRAS", otras)
+    return salida
 
 
 def _html_bloque_prefijo_pozos(titulo: str, items: list[dict]) -> str:
@@ -19589,9 +19869,16 @@ def _estilo_pozos_vista_previa() -> None:
             .prev-pozos-ns-celda span {
                 display: block;
                 color: #94a3b8;
-                font-size: 0.68rem;
+                font-size: 0.62rem;
                 font-weight: 700;
                 letter-spacing: 0.04em;
+            }
+            .prev-pozos-ns-grupo {
+                color: #93c5fd;
+                font-size: 0.78rem;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                margin: 0.45rem 0 0.4rem;
             }
             .prev-pozos-ns-celda b {
                 color: #f8fafc;
@@ -19663,13 +19950,20 @@ def render_pozos_vista_previa(contexto: dict | None = None) -> None:
         """
         <div class="prev-pozos-shell">
             <h3>Clasificación de pozos por zona</h3>
-            <p>Indicadores N/S y estatus operativo según el inventario y los filtros activos de Vista Previa.</p>
+            <p>Indicadores NORTE/SUR desde UBICACION Y MCI.xlsx y estatus operativo según el inventario, la bitácora y los filtros activos de Vista Previa.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
     inventario = inventario_inteligente_mapa()
     inventario, periodo_vista = recortar_inventario_vista_previa(inventario, contexto)
+    inventario = asignar_clasificacion_ns(inventario)
+    clasificacion = cargar_clasificacion_ns()
+    if clasificacion.get("error"):
+        st.warning(
+            "No se pudo leer la clasificación Norte/Sur de ubicacion_equipo/UBICACION Y MCI.xlsx. "
+            "El tablero sigue con las ubicaciones sin clasificar."
+        )
     if isinstance(contexto, dict):
         notas = []
         if periodo_vista:
@@ -19703,27 +19997,70 @@ def render_pozos_vista_previa(contexto: dict | None = None) -> None:
             "según el periodo y el programa cargado."
         )
 
-    por_zona: dict[str, list[dict]] = {zona_id: [] for _titulo, zona_id in _BLOQUES_POZOS_VISTA}
-    for item in inventario:
-        zona_id = str(item.get("zona_id") or "")
-        if zona_id in por_zona:
-            por_zona[zona_id].append(item)
+    filtro_ns = st.radio(
+        "Clasificación Norte / Sur",
+        ["Todas", "NORTE", "SUR", "Sin clasificar"],
+        horizontal=True,
+        key="prev_pozos_filtro_ns",
+    )
+    if filtro_ns == "NORTE":
+        visibles = [item for item in inventario if item.get("zona_sector") == "NORTE"]
+    elif filtro_ns == "SUR":
+        visibles = [item for item in inventario if item.get("zona_sector") == "SUR"]
+    elif filtro_ns == "Sin clasificar":
+        visibles = [item for item in inventario if item.get("zona_sector") not in {"NORTE", "SUR"}]
+    else:
+        visibles = list(inventario)
+    st.caption(
+        f"{sum(1 for item in inventario if item.get('zona_sector') == 'NORTE')} NORTE · "
+        f"{sum(1 for item in inventario if item.get('zona_sector') == 'SUR')} SUR · "
+        f"{sum(1 for item in inventario if item.get('zona_sector') not in {'NORTE', 'SUR'})} sin clasificar. "
+        f"Mostrando {len(visibles)} ubicación(es)."
+    )
 
-    principales = [
-        _html_bloque_prefijo_pozos(titulo, por_zona[zona_id])
-        for titulo, zona_id in _BLOQUES_POZOS_VISTA
-        if titulo != "PGA"
-    ]
-    st.markdown(
-        f'<div class="prev-pozos-grid">{"".join(principales)}</div>',
-        unsafe_allow_html=True,
+    grupos_ns = (
+        ("NORTE", [item for item in visibles if item.get("zona_sector") == "NORTE"]),
+        ("SUR", [item for item in visibles if item.get("zona_sector") == "SUR"]),
+        ("SIN CLASIFICAR", [item for item in visibles if item.get("zona_sector") not in {"NORTE", "SUR"}]),
     )
-    st.markdown(
-        '<div class="prev-pozos-grid-pga">'
-        f'{_html_bloque_prefijo_pozos("PGA", por_zona["gallo"])}'
-        "</div>",
-        unsafe_allow_html=True,
-    )
+    bloques_ns = []
+    for titulo_ns, items_ns in grupos_ns:
+        if filtro_ns != "Todas" and not items_ns:
+            continue
+        if filtro_ns == "Todas" or items_ns or filtro_ns == titulo_ns or (
+            filtro_ns == "Sin clasificar" and titulo_ns == "SIN CLASIFICAR"
+        ):
+            bloques_ns.append(
+                f'<p class="prev-pozos-ns-grupo">{html.escape(titulo_ns)} · {len(items_ns)}</p>'
+                f"{_html_grupos_prefijo_pozos(items_ns)}"
+            )
+    if bloques_ns:
+        st.markdown("".join(bloques_ns), unsafe_allow_html=True)
+    else:
+        st.info("No hay pozos para la clasificación seleccionada.")
+
+    claves_inventario: set[str] = set()
+    for item in inventario:
+        claves_inventario |= _claves_cruce_ns(item.get("id"))
+        claves_inventario |= _claves_cruce_ns(item.get("nombre"))
+    ausentes = []
+    vistos_ausentes = set()
+    for fila in clasificacion.get("ubicaciones") or []:
+        claves_fila = set(fila.get("claves") or [])
+        if claves_fila & claves_inventario:
+            continue
+        marca = clave_pozo_plana(fila.get("id") or fila.get("nombre") or "")
+        if not marca or marca in vistos_ausentes:
+            continue
+        vistos_ausentes.add(marca)
+        sector = fila.get("zona_sector") or "SIN CLASIFICAR"
+        ausentes.append(f"{fila.get('id') or fila.get('nombre')} ({sector})")
+    if ausentes:
+        st.caption(
+            "En UBICACION Y MCI.xlsx, sin ficha en el inventario actual: "
+            + ", ".join(ausentes)
+            + "."
+        )
     # Ancla de estado Streamlit sin widgets compartidos con Ubicación y Equipos.
     st.session_state.setdefault("prev_pozos_tablero", True)
 
