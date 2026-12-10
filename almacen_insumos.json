@@ -9377,6 +9377,56 @@
       "tipo_insumo": "Consumible",
       "id": "7479d248de",
       "registrado": "2026-12-10 16:01"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-09",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "fc4fea1d1d",
+      "registrado": "2026-12-10 16:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-09",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 12.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "76079ae297",
+      "registrado": "2026-12-10 16:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-09",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "bomba-de-agua",
+      "insumo": "Bomba de agua",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "f97d65caae",
+      "registrado": "2026-12-10 16:04"
     }
   ]
 }
