@@ -18998,6 +18998,344 @@ def _programado_cubre_ficha(item: dict, ficha: dict) -> str:
     return ""
 
 
+def _indice_claves_fichas_pozo(fichas: list[dict]) -> tuple[dict[str, set[int]], dict[str, set[int]]]:
+    """Índice clave normalizada → posiciones de ficha, para cruzar bitácora y programas sin recorrer todo."""
+    por_clave: dict[str, set[int]] = {}
+    por_sufijo: dict[str, set[int]] = {}
+    for indice, ficha in enumerate(fichas):
+        claves = _claves_ficha(ficha)
+        for clave in claves:
+            if not clave:
+                continue
+            por_clave.setdefault(clave, set()).add(indice)
+            if clave[-1].isdigit():
+                for largo in range(2, len(clave) + 1):
+                    sufijo = clave[-largo:]
+                    if sufijo.isdigit() and clave[:-largo].isalpha():
+                        por_sufijo.setdefault(sufijo, set()).add(indice)
+    return por_clave, por_sufijo
+
+
+def _candidatos_texto_pozo(
+    texto,
+    por_clave: dict[str, set[int]],
+    por_sufijo: dict[str, set[int]],
+) -> set[int]:
+    bruto = str(texto or "").strip()
+    if not bruto or bruto.lower() in {"nan", "none"}:
+        return set()
+    candidatos: set[int] = set()
+
+    def agregar(valor: str) -> None:
+        plana = clave_pozo_plana(valor)
+        if plana:
+            candidatos.update(por_clave.get(plana, ()))
+        normal = clave_ubicacion_normalizada(valor)
+        if normal:
+            candidatos.update(por_clave.get(normal, ()))
+
+    agregar(bruto)
+    unido = re.sub(
+        r"\b(PSN|PGA|PPB|PS|PA|PB|PC)[\s\-_.]+(\d+[A-Za-z]?)\b",
+        r"\1\2",
+        bruto,
+        flags=re.IGNORECASE,
+    )
+    for trozo in re.split(r"[^A-Za-z0-9]+", unido):
+        if trozo:
+            agregar(trozo)
+    plana = clave_pozo_plana(bruto)
+    if plana.isdigit() and len(plana) >= 2:
+        candidatos.update(por_sufijo.get(plana, ()))
+    return candidatos
+
+
+def _fichas_coincidentes_texto(
+    texto,
+    fichas: list[dict],
+    por_clave: dict[str, set[int]],
+    por_sufijo: dict[str, set[int]],
+    memoria: dict[str, tuple[int, ...]],
+) -> tuple[int, ...]:
+    clave_memoria = str(texto or "")
+    if clave_memoria in memoria:
+        return memoria[clave_memoria]
+    hallados = []
+    for indice in _candidatos_texto_pozo(texto, por_clave, por_sufijo):
+        if _texto_coincide_pozo(texto, fichas[indice]):
+            hallados.append(indice)
+    resultado = tuple(hallados)
+    memoria[clave_memoria] = resultado
+    return resultado
+
+
+def _filas_bitacora_indexadas(
+    df: pd.DataFrame,
+    fichas: list[dict],
+    por_clave: dict[str, set[int]],
+    por_sufijo: dict[str, set[int]],
+) -> dict[int, pd.DataFrame]:
+    """Agrupa filas de bitácora por ficha con el mismo criterio que bitacora_de_pozo."""
+    vacio = df.iloc[0:0].copy() if isinstance(df, pd.DataFrame) else pd.DataFrame()
+    salida = {indice: vacio for indice in range(len(fichas))}
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return {indice: df for indice in range(len(fichas))}
+    columnas = [col for col in ("POZO", "UBICACIÓN", "EQUIPO/UBICACIÓN", "SECTOR") if col in df.columns]
+    coincidencias: dict[int, list[int]] = {indice: [] for indice in range(len(fichas))}
+    if columnas:
+        memoria: dict[str, tuple[int, ...]] = {}
+        valores = {col: df[col].tolist() for col in columnas}
+        total = len(df)
+        for posicion in range(total):
+            hallados: set[int] = set()
+            for col in columnas:
+                hallados.update(
+                    _fichas_coincidentes_texto(
+                        valores[col][posicion],
+                        fichas,
+                        por_clave,
+                        por_sufijo,
+                        memoria,
+                    )
+                )
+            for indice in hallados:
+                coincidencias[indice].append(posicion)
+    fallback: dict[str, list[int]] = {}
+    if "SECTOR" in df.columns and "POZO" in df.columns:
+        sectores = df["SECTOR"].astype(str).str.strip().tolist()
+        pozos = df["POZO"].astype(str).str.strip().tolist()
+        for posicion, (sector, pozo) in enumerate(zip(sectores, pozos)):
+            if pozo in {"", "nan", "None"}:
+                fallback.setdefault(sector, []).append(posicion)
+    for indice, ficha in enumerate(fichas):
+        posiciones = coincidencias.get(indice) or []
+        if columnas and posiciones:
+            salida[indice] = df.iloc[posiciones].copy()
+            continue
+        sector = str(ficha.get("sector") or "").strip()
+        if not sector:
+            salida[indice] = vacio
+            continue
+        if "SECTOR" in df.columns and "POZO" in df.columns:
+            salida[indice] = df.iloc[fallback.get(sector, [])].copy()
+        else:
+            salida[indice] = bitacora_de_pozo(df, ficha)
+    return salida
+
+
+def _programados_indexados(
+    programados: list[dict],
+    fichas: list[dict],
+    por_clave: dict[str, set[int]],
+    por_sufijo: dict[str, set[int]],
+) -> dict[int, list[tuple[dict, str]]]:
+    """Agrupa mantenimientos programados por ficha, conservando el orden original."""
+    salida: dict[int, list[tuple[dict, str]]] = {indice: [] for indice in range(len(fichas))}
+    memoria: dict[str, tuple[int, ...]] = {}
+    for item in programados or []:
+        tipo = str(item.get("actividad") or "").strip()
+        if tipo and tipo not in TIPOS_MANTENIMIENTO_PROGRAMADO:
+            continue
+        ubi = str(item.get("ubicacion") or "").strip()
+        equipo = str(item.get("equipo") or "").strip()
+        por_pozo: dict[int, str] = {}
+        if ubi:
+            for indice in _fichas_coincidentes_texto(ubi, fichas, por_clave, por_sufijo, memoria):
+                por_pozo[indice] = "pozo"
+        if equipo:
+            for indice in _fichas_coincidentes_texto(equipo, fichas, por_clave, por_sufijo, memoria):
+                por_pozo.setdefault(indice, "pozo")
+        if ubi:
+            objetivo = ubi.casefold()
+            for indice, ficha in enumerate(fichas):
+                if indice in por_pozo:
+                    continue
+                sector = str(ficha.get("sector") or "").strip()
+                if not sector:
+                    continue
+                actual = sector.casefold()
+                if actual == objetivo or actual in objetivo or objetivo in actual:
+                    por_pozo[indice] = "zona"
+        for indice, hit in por_pozo.items():
+            salida[indice].append((item, hit))
+    return salida
+
+
+def _agregar_ficha_inventario(
+    ficha: dict,
+    filas: pd.DataFrame,
+    cruces_programa: list[tuple[dict, str]],
+    zonas: dict,
+    hoy: date,
+) -> dict:
+    nombre = str(ficha.get("nombre") or "").strip()
+    zona_id = str(ficha.get("zona_id") or "otros")
+    if filas is not None and not filas.empty and "_fecha" not in filas.columns:
+        filas = bitacora_con_fechas(filas)
+    filas_fecha = filas[filas["_fecha"].notna()] if filas is not None and not filas.empty and "_fecha" in filas.columns else filas
+    ultima = None
+    ultima_eval = ""
+    ultima_rev = ""
+    ultima_act = ""
+    if filas_fecha is not None and not filas_fecha.empty:
+        orden = filas_fecha.sort_values("_fecha")
+        ultima_fila = orden.iloc[-1]
+        ultima = ultima_fila["_fecha"]
+        ultima_eval = str(ultima_fila.get("EVALUACIÓN DEL ESTATUS") or "").strip()
+        ultima_rev = str(ultima_fila.get("REVISIÓN") or "").strip()
+        ultima_act = str(ultima_fila.get("ACTIVIDAD CORTA") or ultima_fila.get("TIPO DE ACTIVIDAD") or "").strip()
+    ots_hoy = int((filas_fecha["_fecha"] == hoy).sum()) if filas_fecha is not None and not filas_fecha.empty else 0
+    ots_mes = 0
+    if filas_fecha is not None and not filas_fecha.empty:
+        ots_mes = int(
+            filas_fecha["_fecha"].map(lambda d: isinstance(d, date) and d.year == hoy.year and d.month == hoy.month).sum()
+        )
+    cerradas_mes = 0
+    if filas_fecha is not None and not filas_fecha.empty and "REVISIÓN" in filas_fecha.columns:
+        en_mes = filas_fecha[
+            filas_fecha["_fecha"].map(lambda d: isinstance(d, date) and d.year == hoy.year and d.month == hoy.month)
+        ]
+        cerradas_mes = int((en_mes["REVISIÓN"].astype(str) == "Validado").sum())
+
+    preventivos = []
+    cobertura = ""
+    for item, hit in cruces_programa:
+        preventivos.append(item)
+        if hit == "pozo" or not cobertura:
+            cobertura = hit
+    pendientes = [p for p in preventivos if str(p.get("estatus") or "") != "Cumplido"]
+
+    estatus_ficha = str(ficha.get("estatus") or "Operativo").strip() or "Operativo"
+    estatus_vivo = estatus_ficha
+    if ultima and isinstance(ultima, date) and (hoy - ultima).days <= 10 and ultima_eval:
+        estatus_vivo = ultima_eval
+    marca_eq = clasificar_estatus_equipo(estatus_vivo)
+    if marca_eq == "paro":
+        semaforo = "paro"
+        motivo = "Pozo fuera de operación"
+    elif marca_eq == "mixto" or pendientes and cobertura == "pozo" or ultima_rev == "Con observaciones":
+        semaforo = "mixto"
+        if marca_eq == "mixto":
+            motivo = "En mantenimiento"
+        elif ultima_rev == "Con observaciones":
+            motivo = "OT con observaciones / retraso"
+        else:
+            motivo = "Preventivo pendiente en el pozo"
+    else:
+        semaforo = "ok"
+        motivo = "Operativo"
+
+    return {
+        "id": str(ficha.get("id") or clave_ubicacion(nombre)),
+        "nombre": nombre,
+        "zona_id": zona_id,
+        "zona": titulo_zona_historial(zona_id, zonas.get(zona_id, {})),
+        "sector": str(ficha.get("sector") or ""),
+        "equipo": str(ficha.get("equipo_mci") or ficha.get("equipo_ub") or "Sin equipo"),
+        "estatus_ficha": estatus_ficha,
+        "estatus_vivo": estatus_vivo,
+        "semaforo": semaforo,
+        "motivo": motivo,
+        "ultima_ot": ultima if isinstance(ultima, date) else None,
+        "ultima_act": ultima_act,
+        "ultima_rev": ultima_rev,
+        "ots_hoy": ots_hoy,
+        "ots_mes": ots_mes,
+        "cerradas_mes": cerradas_mes,
+        "preventivos": preventivos,
+        "pendientes": pendientes,
+        "cobertura_prev": cobertura,
+    }
+
+
+def inventario_pozos_indexado(datos: dict | None = None) -> list[dict]:
+    """Inventario de pozos con bitácora y programas preindexados por ubicación."""
+    datos = datos or cargar_ubicaciones()
+    bitacora = bitacora_con_fechas(cargar_bitacora())
+    hoy = date.today()
+    mes_clave = clave_mes(hoy.year, hoy.month)
+    programados = programados_del_mes(mes_clave)
+    zonas = mapa_zonas(datos.get("zonas"))
+    zonas_validas = {z["id"] for z in ZONAS_HISTORIAL_POZOS} | {"instalaciones"}
+    fichas = []
+    for ficha in datos.get("fichas", {}).values():
+        if not isinstance(ficha, dict):
+            continue
+        nombre = str(ficha.get("nombre") or "").strip()
+        if not nombre:
+            continue
+        zona_id = str(ficha.get("zona_id") or "otros")
+        if zona_id not in zonas_validas:
+            continue
+        fichas.append(ficha)
+    por_clave, por_sufijo = _indice_claves_fichas_pozo(fichas)
+    filas_por_ficha = _filas_bitacora_indexadas(bitacora, fichas, por_clave, por_sufijo)
+    programas_por_ficha = _programados_indexados(programados, fichas, por_clave, por_sufijo)
+    inventario = []
+    for indice, ficha in enumerate(fichas):
+        filas = filas_por_ficha.get(indice)
+        if filas is None:
+            filas = pd.DataFrame()
+        inventario.append(
+            _agregar_ficha_inventario(
+                ficha,
+                filas,
+                programas_por_ficha.get(indice) or [],
+                zonas,
+                hoy,
+            )
+        )
+    orden_zona = {z["id"]: i for i, z in enumerate(ZONAS_HISTORIAL_POZOS)}
+    inventario.sort(key=lambda p: (orden_zona.get(p["zona_id"], 99), orden_natural_pozo(p["nombre"])))
+    return inventario
+
+
+def _firmas_inventario_pozos() -> tuple:
+    rutas = [
+        UBICACIONES_FILE,
+        ruta_ubicacion_mci() or UBICACION_MCI_FILE,
+        EXCEL_FILE,
+        EXCEL_FILE_LEGACY,
+        PROGRAMADOS_FILE,
+    ]
+    firmas = []
+    for ruta in rutas:
+        mtime, peso = _firma_archivo(ruta) if ruta else (0.0, 0)
+        firmas.append((str(ruta or ""), float(mtime), int(peso)))
+    return tuple(firmas)
+
+
+def _copiar_inventario_pozos(inventario: list[dict]) -> list[dict]:
+    copia = []
+    for item in inventario or []:
+        actual = dict(item)
+        actual["preventivos"] = [
+            dict(fila) if isinstance(fila, dict) else fila for fila in (item.get("preventivos") or [])
+        ]
+        actual["pendientes"] = [
+            dict(fila) if isinstance(fila, dict) else fila for fila in (item.get("pendientes") or [])
+        ]
+        copia.append(actual)
+    return copia
+
+
+@st.cache_data(show_spinner=False)
+def _inventario_pozos_vista_cache(firmas: tuple, dia: str) -> list[dict]:
+    del firmas, dia
+    try:
+        inventario = inventario_pozos_indexado()
+    except Exception:
+        inventario = inventario_inteligente_mapa()
+    return asignar_clasificacion_ns(inventario)
+
+
+def inventario_pozos_vista() -> list[dict]:
+    """Inventario clasificado y cacheado para el tablero de pozos."""
+    return _copiar_inventario_pozos(
+        _inventario_pozos_vista_cache(_firmas_inventario_pozos(), date.today().isoformat())
+    )
+
+
 def inventario_inteligente_mapa(datos: dict | None = None) -> list[dict]:
     datos = datos or cargar_ubicaciones()
     bitacora = bitacora_con_fechas(cargar_bitacora())
@@ -19955,9 +20293,8 @@ def render_pozos_vista_previa(contexto: dict | None = None) -> None:
         """,
         unsafe_allow_html=True,
     )
-    inventario = inventario_inteligente_mapa()
+    inventario = inventario_pozos_vista()
     inventario, periodo_vista = recortar_inventario_vista_previa(inventario, contexto)
-    inventario = asignar_clasificacion_ns(inventario)
     clasificacion = cargar_clasificacion_ns()
     if clasificacion.get("error"):
         st.warning(
