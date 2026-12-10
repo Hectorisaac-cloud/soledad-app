@@ -25461,6 +25461,7 @@ def _restablecer_filtros_vista_previa(desde: date, hasta: date, jornada: str = "
     for clave in ("adm_m_f_pozo", "adm_m_f_estatus", "adm_m_f_sector", "adm_m_f_cuadrilla"):
         st.session_state[clave] = "Todos"
     st.session_state["prev_seguimiento"] = None
+    st.session_state["prev_seg_alcance"] = _OPCIONES_ALCANCE_SEGUIMIENTO[0]
 
 
 def _restablecer_filtros_revision() -> None:
@@ -28757,6 +28758,13 @@ def _estilo_entrada_datos() -> None:
             .seg-par .verif-cuenta span { font-size: 0.68rem; }
             .seg-cuenta.realizados { border-color: #22c55e; }
             .seg-cuenta.pendientes { border-color: #f59e0b; }
+            .seg-progreso {
+                margin: 0 0 0.45rem;
+                color: #94a3b8;
+                font-size: 0.72rem;
+                line-height: 1.25;
+                text-align: center;
+            }
             .seg-total {
                 width: min(100%, 16rem);
                 margin: 0.35rem auto 0.9rem;
@@ -29938,6 +29946,49 @@ def _partes_seguimiento(cruce: list[dict], especialidad: str) -> tuple[list[dict
     return realizados, por_realizar
 
 
+_OPCIONES_ALCANCE_SEGUIMIENTO = (
+    "Al corte (rango seleccionado)",
+    "Mes completo",
+)
+
+
+def _es_alcance_mes_completo_seguimiento(alcance: str) -> bool:
+    return _sin_acentos(str(alcance or "")).casefold().startswith("mes completo")
+
+
+def _cruce_seguimiento_por_alcance(
+    cruce_mes: list[dict],
+    alcance: str,
+    *,
+    desde: date | None = None,
+    hasta: date | None = None,
+    pozo: str = "Todos",
+    sector: str = "Todos",
+    cuadrilla: str = "Todos",
+    estatus: str = "Todos",
+) -> list[dict]:
+    """Mes completo = mismo universo que Entrada de Datos; Al corte = rango/filtros de Vista Previa."""
+    if _es_alcance_mes_completo_seguimiento(alcance):
+        return list(cruce_mes or [])
+    return _filtrar_cruce_vista_previa(
+        cruce_mes,
+        desde=desde,
+        hasta=hasta,
+        pozo=pozo,
+        sector=sector,
+        cuadrilla=cuadrilla,
+        estatus=estatus,
+    )
+
+
+def _texto_progreso_seguimiento(realizados: int, por_realizar: int) -> str:
+    total = int(realizados) + int(por_realizar)
+    if total <= 0:
+        return "0 de 0 programados • 0% de avance"
+    pct = int(round(100.0 * int(realizados) / total))
+    return f"{int(realizados)} de {total} programados • {pct}% de avance"
+
+
 def _texto_codigo_equipo_seguimiento(item: dict) -> str:
     codigo = str(item.get("codigo") or "").strip()
     equipo = str(item.get("equipo") or "").strip()
@@ -29999,20 +30050,65 @@ def render_tarjeta_seguimiento(
     prefijo: str = "seg",
     estado_clave: str = "entrada_seguimiento",
     limpiar_verificacion: bool = True,
+    con_alcance: bool = False,
+    clave_alcance: str = "prev_seg_alcance",
+    desde: date | None = None,
+    hasta: date | None = None,
+    pozo: str = "Todos",
+    sector: str = "Todos",
+    cuadrilla: str = "Todos",
+    estatus: str = "Todos",
 ) -> None:
     with st.container(border=True):
         st.markdown('<p class="entrada-tarjeta-titulo">SEGUIMIENTO</p>', unsafe_allow_html=True)
-        st.caption("Realizados ya conciliados y pendientes del programa, por especialidad.")
+        cruce_activo = list(cruce or [])
+        if con_alcance:
+            if st.session_state.get(clave_alcance) not in _OPCIONES_ALCANCE_SEGUIMIENTO:
+                st.session_state[clave_alcance] = _OPCIONES_ALCANCE_SEGUIMIENTO[0]
+            alcance = st.radio(
+                "Alcance del programa",
+                list(_OPCIONES_ALCANCE_SEGUIMIENTO),
+                horizontal=True,
+                key=clave_alcance,
+                label_visibility="collapsed",
+            )
+            cruce_activo = _cruce_seguimiento_por_alcance(
+                cruce,
+                alcance,
+                desde=desde,
+                hasta=hasta,
+                pozo=pozo,
+                sector=sector,
+                cuadrilla=cuadrilla,
+                estatus=estatus,
+            )
+            if _es_alcance_mes_completo_seguimiento(alcance):
+                st.caption(
+                    "Mes completo: mismos totales mensuales que Entrada de Datos "
+                    f"({etiqueta_mes(mes_clave)})."
+                )
+            else:
+                rango = ""
+                if isinstance(desde, date) and isinstance(hasta, date):
+                    rango = f" · {desde.strftime('%d/%m/%Y')} – {hasta.strftime('%d/%m/%Y')}"
+                st.caption(
+                    "Al corte: actividades programadas dentro del rango Desde/Hasta "
+                    f"de Vista Previa{rango}."
+                )
+        else:
+            st.caption("Realizados ya conciliados y pendientes del programa, por especialidad.")
         columnas = st.columns(3)
         for columna, (clave, titulo) in zip(columnas, _ESPECIALIDADES_VERIFICACION):
             with columna:
-                realizados, por_realizar = _partes_seguimiento(cruce, clave)
+                realizados, por_realizar = _partes_seguimiento(cruce_activo, clave)
+                progreso = _texto_progreso_seguimiento(len(realizados), len(por_realizar))
                 st.markdown(
                     f'<p class="verif-bloque-titulo">{html.escape(titulo)}</p>'
                     '<div class="seg-par">'
                     f"{_html_cuenta_seguimiento(len(realizados), 'Realizados', 'realizados')}"
                     f"{_html_cuenta_seguimiento(len(por_realizar), 'Por realizar', 'pendientes')}"
-                    "</div>",
+                    "</div>"
+                    f'<p class="seg-progreso">{html.escape(progreso)}</p>',
                     unsafe_allow_html=True,
                 )
                 if st.button(
@@ -30037,6 +30133,8 @@ def render_detalle_seguimiento(
     prefijo: str = "seg",
     estado_clave: str = "entrada_seguimiento",
     texto_volver: str = "← Volver a MANTENIMIENTOS PROGRAMADOS",
+    etiqueta_total: str = "Programados del mes",
+    nota_alcance: str = "",
 ) -> None:
     titulo = _titulo_especialidad_verificacion(especialidad)
     if st.button(
@@ -30047,6 +30145,8 @@ def render_detalle_seguimiento(
         st.session_state[estado_clave] = None
         st.rerun()
     st.caption(f"Mes seleccionado: {etiqueta_mes(mes_clave)}.")
+    if nota_alcance:
+        st.caption(nota_alcance)
     st.markdown(
         f'<p class="entrada-tarjeta-titulo">{html.escape(titulo)} - SEGUIMIENTO</p>',
         unsafe_allow_html=True,
@@ -30057,8 +30157,10 @@ def render_detalle_seguimiento(
         st.warning(texto)
     realizados, por_realizar = _partes_seguimiento(cruce or [], especialidad)
     total = len(realizados) + len(por_realizar)
+    progreso = _texto_progreso_seguimiento(len(realizados), len(por_realizar))
     st.markdown(
-        f'<div class="seg-total"><b>{total}</b><span>Programados del mes</span></div>',
+        f'<div class="seg-total"><b>{total}</b><span>{html.escape(etiqueta_total)}</span></div>'
+        f'<p class="seg-progreso">{html.escape(progreso)}</p>',
         unsafe_allow_html=True,
     )
     columna_realizados, columna_pendientes = st.columns(2)
@@ -30386,10 +30488,12 @@ def render_vista_previa_admin(jornada: date) -> None:
     especialidades_seg = {codigo for codigo, _titulo in _ESPECIALIDADES_VERIFICACION}
     detalle_seg = st.session_state.get("prev_seguimiento")
     _estilo_entrada_datos()
+    alcance_seg = st.session_state.get("prev_seg_alcance") or _OPCIONES_ALCANCE_SEGUIMIENTO[0]
     if detalle_seg in especialidades_seg:
         cruce_detalle, avisos_detalle = _cruce_verificacion(mes_clave_seg, anio_seg, mes_seg)
-        cruce_detalle = _filtrar_cruce_vista_previa(
+        cruce_detalle = _cruce_seguimiento_por_alcance(
             cruce_detalle,
+            alcance_seg,
             desde=desde,
             hasta=hasta,
             pozo=pozo,
@@ -30397,6 +30501,15 @@ def render_vista_previa_admin(jornada: date) -> None:
             cuadrilla=cuadrilla,
             estatus=estatus,
         )
+        if _es_alcance_mes_completo_seguimiento(alcance_seg):
+            nota = f"Vista: Mes completo · mismos totales que Entrada de Datos ({etiqueta_mes(mes_clave_seg)})."
+            etiqueta_tot = "Programados del mes"
+        else:
+            nota = (
+                "Vista: Al corte (rango seleccionado) · "
+                f"{desde.strftime('%d/%m/%Y')} – {hasta.strftime('%d/%m/%Y')}."
+            )
+            etiqueta_tot = "Programados al corte"
         render_detalle_seguimiento(
             mes_clave_seg,
             anio_seg,
@@ -30407,6 +30520,8 @@ def render_vista_previa_admin(jornada: date) -> None:
             prefijo="prev_seg",
             estado_clave="prev_seguimiento",
             texto_volver="← Volver a AVANCE DE MANTENIMIENTOS",
+            etiqueta_total=etiqueta_tot,
+            nota_alcance=nota,
         )
         return
     m1, m2, m3 = st.columns(3)
@@ -30421,15 +30536,6 @@ def render_vista_previa_admin(jornada: date) -> None:
     cruce_seg, avisos_seg = _cruce_verificacion(mes_clave_seg, anio_seg, mes_seg)
     for aviso in avisos_seg:
         st.warning(aviso)
-    cruce_seg = _filtrar_cruce_vista_previa(
-        cruce_seg,
-        desde=desde,
-        hasta=hasta,
-        pozo=pozo,
-        sector=sector,
-        cuadrilla=cuadrilla,
-        estatus=estatus,
-    )
     if desde.month != hasta.month or desde.year != hasta.year:
         st.caption(
             f"SEGUIMIENTO usa el programa de {etiqueta_mes(mes_clave_seg)} "
@@ -30441,6 +30547,14 @@ def render_vista_previa_admin(jornada: date) -> None:
         prefijo="prev_seg",
         estado_clave="prev_seguimiento",
         limpiar_verificacion=False,
+        con_alcance=True,
+        clave_alcance="prev_seg_alcance",
+        desde=desde,
+        hasta=hasta,
+        pozo=pozo,
+        sector=sector,
+        cuadrilla=cuadrilla,
+        estatus=estatus,
     )
     auditoria = _tabla_auditoria_periodo(filtrada, confirmados)
     with st.expander("Verificar actividades del periodo"):
