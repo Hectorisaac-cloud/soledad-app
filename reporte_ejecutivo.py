@@ -72,13 +72,14 @@ def _borde_formal() -> Border:
 def _escribir_fila(ws: Worksheet, renglon: int, fila: dict, borde: Border) -> None:
     fuente = Font(name="Aptos Narrow", size=11, color="1F2937")
     alineacion = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    texto_insumo = _texto(fila.get("insumo"))
     valores = (
         _texto(fila.get("ot")),
         fila.get("fecha") if isinstance(fila.get("fecha"), date) else _texto(fila.get("fecha")),
         sitios_operativos.texto_ubicacion_final(fila.get("ubicacion")),
         _texto(fila.get("cuadrilla")),
         sitios_operativos.quitar_ninguno(fila.get("descripcion")),
-        _texto(fila.get("insumo")),
+        texto_insumo,
         _cantidad(fila.get("cantidad")),
     )
     for columna, valor in zip(COLUMNAS_EXCEL, valores):
@@ -91,7 +92,8 @@ def _escribir_fila(ws: Worksheet, renglon: int, fila: dict, borde: Border) -> No
             celda.number_format = "DD/MM/YYYY"
         if columna == "I" and isinstance(valor, (int, float)):
             celda.number_format = "0" if isinstance(valor, int) else "0.00"
-    ws.row_dimensions[renglon].height = 30
+    lineas_insumo = max(1, texto_insumo.count("\n") + 1) if texto_insumo else 1
+    ws.row_dimensions[renglon].height = max(30, min(140, 12 * lineas_insumo + 16))
 
 
 def _hoja_destino(libro):
@@ -204,6 +206,10 @@ def generar_pdf_reporte_ejecutivo(filas: list[dict], criterio: str, periodo: str
         alignment=TA_CENTER,
         textColor=colors.HexColor("#1F2937"),
     )
+    def _celda_pdf(texto, estilo=cuerpo):
+        seguro = escape(_texto(texto)).replace("\n", "<br/>")
+        return Paragraph(seguro, estilo)
+
     tabla_datos = [[Paragraph(escape(texto), cabeza) for texto in ENCABEZADOS]]
     if not filas:
         tabla_datos.append([Paragraph("Sin registros en el periodo seleccionado.", cuerpo)] + [""] * 6)
@@ -211,18 +217,18 @@ def generar_pdf_reporte_ejecutivo(filas: list[dict], criterio: str, periodo: str
         cantidad = _cantidad(fila.get("cantidad"))
         tabla_datos.append(
             [
-                Paragraph(escape(_texto(fila.get("ot"))), cuerpo),
-                Paragraph(escape(_texto(fila.get("fecha"))), cuerpo),
-                Paragraph(escape(sitios_operativos.texto_ubicacion_final(fila.get("ubicacion"))), cuerpo),
-                Paragraph(escape(_texto(fila.get("cuadrilla"))), cuerpo),
-                Paragraph(escape(sitios_operativos.quitar_ninguno(fila.get("descripcion"))), cuerpo),
-                Paragraph(escape(_texto(fila.get("insumo"))), cuerpo),
+                _celda_pdf(fila.get("ot")),
+                _celda_pdf(fila.get("fecha")),
+                _celda_pdf(sitios_operativos.texto_ubicacion_final(fila.get("ubicacion"))),
+                _celda_pdf(fila.get("cuadrilla")),
+                _celda_pdf(sitios_operativos.quitar_ninguno(fila.get("descripcion"))),
+                _celda_pdf(fila.get("insumo")),
                 Paragraph("" if cantidad is None else escape(str(cantidad)), cuerpo),
             ]
         )
     tabla = Table(
         tabla_datos,
-        colWidths=[52, 68, 88, 120, 210, 110, 58],
+        colWidths=[52, 68, 88, 110, 190, 140, 50],
         repeatRows=1,
     )
     estilo = [

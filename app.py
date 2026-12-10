@@ -32103,12 +32103,104 @@ def _insumos_fila_reporte(fila) -> list[tuple[str, float]]:
     return salida
 
 
+def _norm_clave_reporte_ejecutivo(texto) -> str:
+    """Normaliza espacios y mayúsculas para agrupar la misma actividad."""
+    return " ".join(_sin_acentos(str(texto or "")).casefold().split())
+
+
+def _clave_actividad_reporte_ejecutivo(item: dict) -> tuple:
+    fecha = item.get("fecha")
+    fecha_clave = fecha.isoformat() if isinstance(fecha, date) and not isinstance(fecha, datetime) else str(fecha or "")
+    return (
+        _norm_clave_reporte_ejecutivo(item.get("ot")),
+        fecha_clave,
+        _norm_clave_reporte_ejecutivo(item.get("ubicacion")),
+        _norm_clave_reporte_ejecutivo(item.get("cuadrilla")),
+        _norm_clave_reporte_ejecutivo(item.get("descripcion")),
+    )
+
+
+def _acumular_insumos_reporte(destino: dict[str, tuple[str, float]], insumos: list[tuple[str, float]]) -> None:
+    """Suma cantidades del mismo material (clave normalizada) y conserva la etiqueta visible."""
+    for nombre, cantidad in insumos or []:
+        etiqueta = str(nombre or "").strip()
+        clave = _norm_clave_reporte_ejecutivo(etiqueta)
+        if not clave:
+            continue
+        try:
+            valor = float(cantidad or 0)
+        except (TypeError, ValueError):
+            valor = 0.0
+        if clave in destino:
+            previa_etiqueta, previa = destino[clave]
+            destino[clave] = (previa_etiqueta or etiqueta, previa + valor)
+        else:
+            destino[clave] = (etiqueta, valor)
+
+
+def _texto_lista_insumos_reporte(insumos: list[tuple[str, float]] | dict[str, tuple[str, float]]) -> str:
+    """Lista legible de materiales con cantidad/unidad, sin duplicados."""
+    if isinstance(insumos, dict):
+        pares = list(insumos.values())
+    else:
+        acumulado: dict[str, tuple[str, float]] = {}
+        _acumular_insumos_reporte(acumulado, list(insumos or []))
+        pares = list(acumulado.values())
+    lineas = []
+    for etiqueta, cantidad in pares:
+        if cantidad and cantidad > 0:
+            lineas.append(f"• {etiqueta}: {_texto_cantidad_refaccion(etiqueta, float(cantidad))}")
+        else:
+            lineas.append(f"• {etiqueta}")
+    return "\n".join(lineas)
+
+
+def _consolidar_actividades_mantenimiento_reporte(actividades: list[dict]) -> list[dict]:
+    """Una fila por actividad; materiales reunificados en la celda de insumo."""
+    orden: list[tuple] = []
+    grupos: dict[tuple, dict] = {}
+    for item in actividades:
+        clave = _clave_actividad_reporte_ejecutivo(item)
+        if clave not in grupos:
+            orden.append(clave)
+            grupos[clave] = {
+                "ot": item.get("ot") or "",
+                "fecha": item.get("fecha"),
+                "ubicacion": item.get("ubicacion") or "",
+                "cuadrilla": item.get("cuadrilla") or "",
+                "descripcion": item.get("descripcion") or "",
+                "materiales": {},
+            }
+        _acumular_insumos_reporte(grupos[clave]["materiales"], item.get("materiales") or [])
+    filas = []
+    for clave in orden:
+        grupo = grupos[clave]
+        filas.append(
+            {
+                "ot": grupo["ot"],
+                "fecha": grupo["fecha"],
+                "ubicacion": grupo["ubicacion"],
+                "cuadrilla": grupo["cuadrilla"],
+                "descripcion": grupo["descripcion"],
+                "insumo": _texto_lista_insumos_reporte(grupo["materiales"]),
+                "cantidad": None,
+            }
+        )
+    return filas
+
+
 def filas_reporte_ejecutivo(df: pd.DataFrame | None, criterio: str) -> list[dict]:
-    """Actividades del periodo que corresponden al criterio, una fila por insumo."""
+    """Actividades del periodo según criterio.
+
+    Catálogos de insumo: una fila por material coincidente.
+    Mantenimientos (mensual/bimestral/semestral): una fila por actividad,
+    con todos los materiales reunidos en una sola celda.
+    """
     _etiqueta, tipo, tokens, excluir = _criterio_reporte_ejecutivo(criterio)
     if df is None or df.empty:
         return []
     filas = []
+    actividades_mant: list[dict] = []
     for _, fila in df.iterrows():
         dia = fila.get("_fecha")
         if not isinstance(dia, date) or isinstance(dia, datetime):
@@ -32129,12 +32221,10 @@ def filas_reporte_ejecutivo(df: pd.DataFrame | None, criterio: str) -> list[dict
             continue
         if not _texto_coincide_criterio(descripcion, tokens, excluir):
             continue
-        if insumos:
-            for nombre, cantidad in insumos:
-                filas.append({**base, "insumo": nombre, "cantidad": cantidad})
-        else:
-            filas.append({**base, "insumo": "", "cantidad": None})
-    filas.sort(key=lambda item: (item["fecha"], item["ot"], item["ubicacion"], item["insumo"]))
+        actividades_mant.append({**base, "materiales": list(insumos)})
+    if tipo != "insumo":
+        filas = _consolidar_actividades_mantenimiento_reporte(actividades_mant)
+    filas.sort(key=lambda item: (item["fecha"], item["ot"], item["ubicacion"], str(item.get("insumo") or "")))
     return filas
 
 
@@ -32153,6 +32243,11 @@ def _tabla_reporte_ejecutivo(filas: list[dict]) -> pd.DataFrame:
     registros = []
     for fila in filas:
         cantidad = fila.get("cantidad")
+        # Si la cantidad ya viene dentro de la lista consolidada, deja la columna vacía.
+        if cantidad in (None, ""):
+            texto_cantidad = ""
+        else:
+            texto_cantidad = _texto_cantidad_refaccion(str(fila.get("insumo") or ""), float(cantidad))
         registros.append(
             {
                 "N° de OT": fila.get("ot") or "",
@@ -32161,7 +32256,7 @@ def _tabla_reporte_ejecutivo(filas: list[dict]) -> pd.DataFrame:
                 "Cuadrilla/Personal asignado": fila.get("cuadrilla") or "",
                 "Descripción de la actividad": fila.get("descripcion") or "",
                 "Insumo/Refacción": fila.get("insumo") or "",
-                "Cantidad": "" if cantidad in (None, "") else _texto_cantidad_refaccion(str(fila.get("insumo") or ""), float(cantidad)),
+                "Cantidad": texto_cantidad,
             }
         )
     return pd.DataFrame(registros, columns=columnas)
@@ -32201,7 +32296,11 @@ def render_reportes_ejecutivos() -> None:
         return
     periodo = _etiqueta_periodo_admin(inicio, fin)
     filas = filas_reporte_ejecutivo(_bitacora_rango_admin(inicio, fin), criterio)
-    st.caption(f"{len(filas)} registro(s) · {periodo}")
+    _etiqueta_crit, tipo_crit, _tokens_crit, _excl_crit = _criterio_reporte_ejecutivo(criterio)
+    if tipo_crit == "mantenimiento":
+        st.caption(f"{len(filas)} actividad(es) consolidada(s) · {periodo}")
+    else:
+        st.caption(f"{len(filas)} registro(s) · {periodo}")
     tabla = _tabla_reporte_ejecutivo(filas)
     if tabla.empty:
         st.info("No hay registros de bitácora para ese periodo y criterio.")
