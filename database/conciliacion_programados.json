@@ -796,5 +796,27 @@
     "slot": "ubm_sur",
     "nro": "955",
     "confirmado": "2026-12-10T03:12:55"
+  },
+  "7fb5d46840c7512e": {
+    "estatus": "Realizado",
+    "firma": "ubm_norte|SN-118 (Motor)|Arrow A54|2026-12-28|Limpiza radiador, patín, diafragma, filtro de aire, bujias, reemplazo de aceite, filtro aceite, engrase TF.|Bimestral|1188",
+    "bitacora_id": "20261208-B00EA1B2",
+    "ot": "OT 1",
+    "fecha_ejecucion": "2026-12-08",
+    "codigo": "SN-118 (Motor)",
+    "codigo_homologado": "SN-118 (Motor)",
+    "canon": "",
+    "equipo": "Arrow A54",
+    "actividad": "Limpiza radiador, patín, diafragma, filtro de aire, bujias, reemplazo de aceite, filtro aceite, engrase TF.",
+    "tipo": "Bimestral",
+    "fecha_programada": "2026-12-28",
+    "resumen": "08/12/2026 · OT 1 · PSN118 · MANTENIMIENTO BIMESTRAL A MCI · Mecánico 1",
+    "delta_dias": 20,
+    "mes_clave": "2026-12",
+    "especialidad": "ubm",
+    "slot": "ubm_norte",
+    "nro": "1188",
+    "vinculo_manual": true,
+    "confirmado": "2026-12-10T05:42:52"
   }
 }
