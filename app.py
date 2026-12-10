@@ -28744,8 +28744,17 @@ def _estilo_entrada_datos() -> None:
                 line-height: 1.35;
             }
             .vinc-item.sel { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8 inset; }
+            .vinc-item.vinculada { border-color: #22c55e; background: #052e16; }
             .vinc-item b { color: #f8fafc; }
             .vinc-item .meta { color: #94a3b8; font-size: 0.78rem; }
+            .vinc-item .marca {
+                display: inline-block;
+                margin-top: 0.25rem;
+                color: #86efac;
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+            }
             .verif-dato {
                 margin: 0.28rem 0;
                 color: #e2e8f0;
@@ -29936,8 +29945,9 @@ def _filtrar_registros_vinculacion(
     registros: list[dict],
     cuadrillas: list[str],
     *,
-    excluir_vinculados: bool = True,
+    excluir_vinculados: bool = False,
 ) -> list[dict]:
+    """Filtra bitácora solo por cuadrillas. Por defecto NO oculta las ya vinculadas."""
     reservados = _ids_bitacora_ya_vinculados() if excluir_vinculados else set()
     claves = {clave_cuadrilla_oficial(nombre) for nombre in (cuadrillas or []) if str(nombre or "").strip()}
     salida = []
@@ -29973,15 +29983,27 @@ def _ordenar_programadas_vinculacion(actividades: list[dict], registro: dict | N
     return sorted(actividades or [], key=lambda item: _puntaje_afin_vinculacion(item, registro))
 
 
-def _html_tarjeta_registro_vinculacion(registro: dict) -> str:
+def _html_tarjeta_registro_vinculacion(
+    registro: dict,
+    *,
+    vinculada: bool = False,
+    seleccionada: bool = False,
+) -> str:
     fecha = registro["fecha"].strftime("%d/%m/%Y") if isinstance(registro.get("fecha"), date) else "—"
     ot = f"OT {registro['secuencia']}" if registro.get("secuencia") else "Sin OT"
+    clases = ["vinc-item"]
+    if seleccionada:
+        clases.append("sel")
+    if vinculada:
+        clases.append("vinculada")
+    marca = '<div class="marca">Ya vinculada</div>' if vinculada else ""
     return (
-        f'<div class="vinc-item">'
+        f'<div class="{" ".join(clases)}">'
         f"<b>{html.escape(str(registro.get('pozo') or 'Sin ubicación'))}</b><br>"
         f'{html.escape(str(registro.get("descripcion") or registro.get("corta") or registro.get("tipo") or "—"))}<br>'
         f'<span class="meta">{html.escape(fecha)} · {html.escape(ot)} · '
-        f'{html.escape(str(registro.get("cuadrilla") or "—"))}</span></div>'
+        f'{html.escape(str(registro.get("cuadrilla") or "—"))}</span>'
+        f"{marca}</div>"
     )
 
 
@@ -30077,9 +30099,8 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
     if desde > hasta:
         st.warning("La fecha inicial queda después de la final.")
         return
-    if not cuadrillas:
-        st.warning("Selecciona al menos una cuadrilla.")
-        return
+    # Sin selección (o vacía): respeta el criterio por defecto de la especialidad.
+    cuadrillas_filtro = list(cuadrillas or []) or _cuadrillas_default_vinculacion(especialidad)
 
     cruce, avisos = _cruce_verificacion(mes_clave, anio, mes)
     for texto in avisos:
@@ -30089,11 +30110,13 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
         for item in cruce
         if _especialidad_conciliacion(item) == especialidad and item.get("estado") != "confirmada"
     ]
+    ids_vinculados = _ids_bitacora_ya_vinculados()
     registros = _filtrar_registros_vinculacion(
         _registros_bitacora_vinculacion(desde, hasta),
-        cuadrillas or [],
-        excluir_vinculados=True,
+        cuadrillas_filtro,
+        excluir_vinculados=False,
     )
+    ya_vinculadas = sum(1 for item in registros if str(item.get("id") or "") in ids_vinculados)
     clave_bit = f"vinc_sel_bit_{especialidad}_{mes_clave}"
     clave_prog = f"vinc_sel_prog_{especialidad}_{mes_clave}"
     sel_bit = str(st.session_state.get(clave_bit) or "")
@@ -30113,13 +30136,26 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
                 '<p class="verif-caja-titulo registrada">ACTIVIDAD REGISTRADA</p>',
                 unsafe_allow_html=True,
             )
-            st.caption(f"{len(registros)} sin vincular en el periodo/cuadrilla.")
+            if ya_vinculadas:
+                st.caption(
+                    f"{len(registros)} en bitácora (periodo/cuadrilla) · {ya_vinculadas} ya vinculada(s)."
+                )
+            else:
+                st.caption(f"{len(registros)} en bitácora (periodo/cuadrilla).")
             if not registros:
-                st.info("No hay actividades de bitácora pendientes de vincular con ese filtro.")
+                st.info("No hay actividades de bitácora para ese periodo y cuadrillas.")
             else:
                 for registro in registros:
                     ident = str(registro.get("id") or "")
-                    st.markdown(_html_tarjeta_registro_vinculacion(registro), unsafe_allow_html=True)
+                    vinculada = ident in ids_vinculados
+                    st.markdown(
+                        _html_tarjeta_registro_vinculacion(
+                            registro,
+                            vinculada=vinculada,
+                            seleccionada=ident == sel_bit,
+                        ),
+                        unsafe_allow_html=True,
+                    )
                     etiqueta = "Seleccionada" if ident == sel_bit else "Seleccionar"
                     if st.button(
                         etiqueta,
@@ -30162,7 +30198,14 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
             )
             if registro_sel:
                 st.markdown("**Registrada**")
-                st.markdown(_html_tarjeta_registro_vinculacion(registro_sel), unsafe_allow_html=True)
+                st.markdown(
+                    _html_tarjeta_registro_vinculacion(
+                        registro_sel,
+                        vinculada=str(registro_sel.get("id") or "") in ids_vinculados,
+                        seleccionada=True,
+                    ),
+                    unsafe_allow_html=True,
+                )
             else:
                 st.caption("Elige una actividad registrada.")
             if prog_sel:
