@@ -30077,6 +30077,13 @@ _ESPECIALIDAD_TARJETA = {
 _ZONA_TARJETA = {
     "ubm_norte": "Norte",
     "ubm_sur": "Sur",
+    "electricos__zona_norte": "Norte",
+    "electricos__zona_sur": "Sur",
+}
+_ZONAS_ELECTRICOS_ENTRADA = ("NORTE", "SUR")
+_SLOT_ZONA_ELECTRICOS = {
+    "norte": "electricos__zona_norte",
+    "sur": "electricos__zona_sur",
 }
 _EXTENSIONES_ENTRADA = (".xlsx", ".xls", ".xlsm", ".csv")
 _EXTENSIONES_ENTRADA_OTRO = _EXTENSIONES_ENTRADA + (".pdf",)
@@ -30099,6 +30106,50 @@ def _slug_ubicacion_entrada(ubicacion: str) -> str:
 
 def _slot_ubicacion_entrada(especialidad: str, ubicacion: str) -> str:
     return f"{especialidad}__{_slug_ubicacion_entrada(ubicacion)}"
+
+
+def _zona_electricos_entrada(ubicacion: str) -> str:
+    clave = _sin_acentos(str(ubicacion or "")).strip().casefold()
+    if clave in {"norte", "nte", "zona norte", "zona · norte"}:
+        return "NORTE"
+    if clave in {"sur", "zona sur", "zona · sur"}:
+        return "SUR"
+    return ""
+
+
+def _slot_carga_electricos(ubicacion: str) -> str:
+    zona = _zona_electricos_entrada(ubicacion)
+    if zona:
+        return _SLOT_ZONA_ELECTRICOS[zona.casefold()]
+    return _slot_ubicacion_entrada("electricos", ubicacion)
+
+
+def _opciones_carga_electricos(ubicaciones: list[str]) -> list[str]:
+    resto = [
+        nombre
+        for nombre in ubicaciones
+        if _zona_electricos_entrada(nombre) not in _ZONAS_ELECTRICOS_ENTRADA
+    ]
+    return [*_ZONAS_ELECTRICOS_ENTRADA, *resto]
+
+
+def _etiqueta_opcion_electricos(ubicacion: str) -> str:
+    zona = _zona_electricos_entrada(ubicacion)
+    if zona:
+        return f"Zona · {zona}"
+    return str(ubicacion or "")
+
+
+def _zona_fila_ajena_electricos(zona: str, zona_fila: str) -> bool:
+    esperada = _sin_acentos(zona).casefold()
+    actual = _sin_acentos(zona_fila).casefold()
+    if not esperada or not actual or esperada in actual:
+        return False
+    if esperada == "norte" and "sur" in actual and "norte" not in actual:
+        return True
+    if esperada == "sur" and "norte" in actual and "sur" not in actual:
+        return True
+    return False
 
 
 def _ubicaciones_instalaciones_entrada() -> list[str]:
@@ -30337,7 +30388,7 @@ def _html_estado_entrada(archivos: list[dict], *, multiple: bool) -> str:
 def _filas_de_la_tarjeta(filas: list[dict], slot: str, ubicacion: str = "") -> list[dict]:
     base = _base_slot_entrada(slot)
     esperada = _ESPECIALIDAD_TARJETA.get(base) or _ESPECIALIDAD_TARJETA.get(slot)
-    zona = _ZONA_TARJETA.get(base) or _ZONA_TARJETA.get(slot, "")
+    zona = _ZONA_TARJETA.get(slot) or _ZONA_TARJETA.get(base) or ""
     propias = []
     for fila in filas:
         if not isinstance(fila, dict):
@@ -30346,12 +30397,26 @@ def _filas_de_la_tarjeta(filas: list[dict], slot: str, ubicacion: str = "") -> l
         if esperada and especialidad and especialidad not in {esperada, "General"}:
             continue
         zona_fila = str(fila.get("ZONA") or "").strip()
-        if zona and zona_fila and zona_fila.casefold() != zona.casefold():
-            continue
+        if zona and zona_fila:
+            if slot in _SLOT_ZONA_ELECTRICOS.values():
+                if _zona_fila_ajena_electricos(zona, zona_fila):
+                    continue
+            elif zona_fila.casefold() != zona.casefold():
+                continue
         copia = dict(fila)
         copia["slot"] = slot
         if ubicacion:
             copia["ubicacion_programa"] = ubicacion
+        if not str(copia.get("equipo") or "").strip():
+            lugar = str(
+                copia.get("UBICACION")
+                or copia.get("ubicacion")
+                or copia.get("Instalacion")
+                or copia.get("instalacion")
+                or ""
+            ).strip()
+            if lugar and _zona_electricos_entrada(lugar) == "":
+                copia["equipo"] = lugar
         propias.append(copia)
         if len(propias) >= _TOPE_ACTIVIDADES_ENTRADA:
             break
@@ -30888,6 +30953,53 @@ def _resumen_instalaciones_entrada(mes_clave: str, especialidad: str, ubicacione
         st.caption("Con archivo: " + ", ".join(cargadas))
 
 
+def _resumen_zonas_electricos_entrada(mes_clave: str) -> None:
+    partes = []
+    for zona in _ZONAS_ELECTRICOS_ENTRADA:
+        archivos = _archivos_slot_entrada(mes_clave, _slot_carga_electricos(zona))
+        partes.append(f"{zona}: {'Cargado' if archivos else 'Pendiente'}")
+    st.caption("Zonas · " + " · ".join(partes))
+
+
+def _tarjeta_programa_electricos(
+    mes_clave: str,
+    anio: int,
+    mes: int,
+) -> None:
+    with st.container(border=True):
+        st.markdown(
+            '<p class="entrada-tarjeta-titulo">ELÉCTRICOS</p>',
+            unsafe_allow_html=True,
+        )
+        st.caption("Programa de mantenimiento eléctrico por zona o por instalación.")
+        ubicaciones = _ubicaciones_instalaciones_entrada()
+        opciones = _opciones_carga_electricos(ubicaciones)
+        clave_sel = f"entrada_ubicacion_electricos_{mes_clave}"
+        if st.session_state.get(clave_sel) not in opciones:
+            st.session_state[clave_sel] = opciones[0]
+        ubicacion = st.selectbox(
+            "Selecciona la instalación / ubicación",
+            opciones,
+            key=clave_sel,
+            format_func=_etiqueta_opcion_electricos,
+        )
+        zona = _zona_electricos_entrada(ubicacion)
+        etiqueta = f"ELÉCTRICOS · {zona}" if zona else f"Programa eléctrico · {ubicacion}"
+        _panel_carga_entrada(
+            _slot_carga_electricos(ubicacion),
+            etiqueta,
+            mes_clave,
+            anio,
+            mes,
+            ubicacion=zona or ubicacion,
+        )
+        _resumen_zonas_electricos_entrada(mes_clave)
+        if ubicaciones:
+            _resumen_instalaciones_entrada(mes_clave, "electricos", ubicaciones)
+        else:
+            st.info("No hay instalaciones registradas en INS Instalaciones y baterías.")
+
+
 def _tarjeta_programa_por_instalacion(
     titulo: str,
     detalle: str,
@@ -30970,6 +31082,10 @@ def _clave_actividad_conciliacion(actividad: dict) -> str:
 
 
 def _etiqueta_origen_conciliacion(slot: str, ubicacion: str) -> str:
+    if str(slot or "") == "electricos__zona_norte":
+        return "Eléctricos Norte"
+    if str(slot or "") == "electricos__zona_sur":
+        return "Eléctricos Sur"
     nombres = {
         "ubm_norte": "UBM Norte",
         "ubm_sur": "UBM Sur",
@@ -31233,7 +31349,7 @@ def _filas_historial_de_archivo(
         try:
             with open(ruta, "rb") as archivo:
                 contenido = archivo.read()
-            zona = _ZONA_TARJETA.get(_base_slot_entrada(slot), "")
+            zona = _ZONA_TARJETA.get(slot) or _ZONA_TARJETA.get(_base_slot_entrada(slot), "")
             interpretadas = interpretar_programa_mantenimiento(contenido, nombre, zona)
         except Exception:
             interpretadas = []
@@ -32416,6 +32532,9 @@ def _fila_revision_verificacion(item: dict, mes_clave: str) -> None:
                     _html_dato_verificacion("Fecha programada", _fecha_visible_conciliacion(item.get("fecha"))),
                     unsafe_allow_html=True,
                 )
+                origen_prog = str(item.get("origen") or "").strip()
+                if origen_prog in {"Eléctricos Norte", "Eléctricos Sur"}:
+                    st.markdown(_html_dato_verificacion("Origen", origen_prog), unsafe_allow_html=True)
                 st.markdown(
                     _html_dato_verificacion("Diferencia de días", _texto_delta_conciliacion(item.get("delta"))),
                     unsafe_allow_html=True,
@@ -32584,12 +32703,20 @@ def _html_fila_seguimiento(item: dict, realizado: bool) -> str:
             '<p class="seg-meta"><b>Bitácora</b><br>'
             f"{html.escape(_referencia_bitacora_seguimiento(item))}</p>"
         )
+    origen = str(item.get("origen") or "").strip()
+    linea_origen = ""
+    if origen in {"Eléctricos Norte", "Eléctricos Sur"}:
+        linea_origen = (
+            '<p class="seg-meta"><b>Origen</b><br>'
+            f"{html.escape(origen)}</p>"
+        )
     return (
         f'<div class="seg-fila {clase}">'
         f'<p class="seg-id">{html.escape(_texto_codigo_equipo_seguimiento(item))}</p>'
         f'<p class="seg-act">{html.escape(str(item.get("actividad") or "—"))}</p>'
         '<p class="seg-meta"><b>Fecha programada</b><br>'
         f'{html.escape(_fecha_visible_conciliacion(item.get("fecha")) or "—")}</p>'
+        f"{linea_origen}"
         f"{referencia}</div>"
     )
 
@@ -32757,16 +32884,13 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
         return
     st.caption(
         f"Mes seleccionado: {etiqueta_mes(mes_clave)}. "
-        "Cada programa se guarda por separado. En eléctricos e instrumentos, cada instalación conserva el suyo."
+        "Cada programa se guarda por separado. En eléctricos, cada zona e instalación conserva el suyo. "
+        "En instrumentos, cada instalación conserva el suyo."
     )
     arriba = st.columns(3)
     abajo = st.columns(2)
     with arriba[0]:
-        _tarjeta_programa_por_instalacion(
-            "ELÉCTRICOS",
-            "Programa de mantenimiento eléctrico por instalación.",
-            "electricos",
-            "Programa eléctrico",
+        _tarjeta_programa_electricos(
             mes_clave,
             jornada.year,
             jornada.month,
