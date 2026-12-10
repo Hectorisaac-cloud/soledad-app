@@ -47,6 +47,7 @@ ARCHIVOS_DATOS = (
     "asignaciones_diarias.json",
     "catalogos.json",
     "ubicaciones_equipos.json",
+    "ubicacion_equipo/zonas_norte_sur.json",
     "control_programa_octubre.json",
     "programados_ops.json",
     "database/conciliacion_programados.json",

@@ -87,6 +87,7 @@ ALMACEN_FILE = "almacen_insumos.json"
 UBICACIONES_FILE = "ubicaciones_equipos.json"
 UBICACIONES_EXCEL_DIR = "ubicacion_equipo"
 UBICACION_MCI_FILE = os.path.join(UBICACIONES_EXCEL_DIR, "UBICACION Y MCI.xlsx")
+ZONAS_NS_FILE = os.path.join(UBICACIONES_EXCEL_DIR, "zonas_norte_sur.json")
 MAPA_DIR = "mapa"
 MAPA_SOLEDAD_NOMBRE = "mapa_soledad.pdf"
 MAPA_SOLEDAD_FILE = os.path.join(MAPA_DIR, MAPA_SOLEDAD_NOMBRE)
@@ -17542,6 +17543,22 @@ def render_editar_ubicacion(ficha: dict, datos: dict) -> None:
             index=min(idx_sec, max(len(sectores) - 1, 0)) if sectores else 0,
             key=f"ub_edit_sector_{ficha['id']}",
         )
+        opciones_ns = ["Sin asignar", "NORTE", "SUR"]
+        actual_ns = clasificacion_ns_de_ubicacion(
+            {
+                "id": ficha.get("id"),
+                "nombre": ficha.get("nombre"),
+                "aliases": ficha.get("aliases") or [],
+            },
+            fichas=datos.get("fichas") or {},
+        )
+        zona_ns = st.selectbox(
+            "Zona (Norte / Sur)",
+            opciones_ns,
+            index=opciones_ns.index(actual_ns) if actual_ns in {"NORTE", "SUR"} else 0,
+            key=f"ub_edit_zona_ns_{ficha['id']}",
+            help="Clasificación independiente de la zona / prefijo y del sector asociado.",
+        )
         col_ok, col_del = st.columns(2)
         with col_ok:
             if st.button("💾 Guardar cambios de ubicación", type="primary", key=f"btn_edit_ub_{ficha['id']}"):
@@ -17550,9 +17567,16 @@ def render_editar_ubicacion(ficha: dict, datos: dict) -> None:
                     st.warning(error)
                 else:
                     nuevo_id = clave_ubicacion(nombre.strip()) or ficha["id"]
+                    error_ns = guardar_zona_norte_sur(nuevo_id, nombre.strip(), zona_ns, ficha)
                     st.session_state.ub_ficha_id = nuevo_id
                     st.session_state.ub_zona_id = zona["id"]
-                    st.success(f"«{nombre.strip()}» actualizada en {UBICACIONES_FILE}.")
+                    if error_ns:
+                        st.warning(error_ns)
+                    else:
+                        st.success(
+                            f"«{nombre.strip()}» actualizada en {UBICACIONES_FILE}. "
+                            f"Zona Norte/Sur: {zona_ns}."
+                        )
                     st.rerun()
         with col_del:
             confirma = st.checkbox(
@@ -17567,6 +17591,7 @@ def render_editar_ubicacion(ficha: dict, datos: dict) -> None:
                     if error:
                         st.warning(error)
                     else:
+                        quitar_zona_norte_sur(ficha)
                         st.session_state.ub_ficha_id = None
                         st.success(f"«{ficha.get('nombre', '')}» se eliminó de {UBICACIONES_FILE}.")
                         st.rerun()
@@ -19294,6 +19319,7 @@ def _firmas_inventario_pozos() -> tuple:
     rutas = [
         UBICACIONES_FILE,
         ruta_ubicacion_mci() or UBICACION_MCI_FILE,
+        ZONAS_NS_FILE,
         EXCEL_FILE,
         EXCEL_FILE_LEGACY,
         PROGRAMADOS_FILE,
@@ -19967,10 +19993,75 @@ def cargar_clasificacion_ns() -> dict:
         return {"claves": {}, "ubicaciones": [], "error": str(exc)}
 
 
+def cargar_overrides_ns() -> dict:
+    datos = leer_json(ZONAS_NS_FILE, {})
+    if not isinstance(datos, dict):
+        return {}
+    origen = datos.get("asignaciones") if isinstance(datos.get("asignaciones"), dict) else datos
+    return origen if isinstance(origen, dict) else {}
+
+
+def _textos_clasificacion_ns(item: dict, fichas: dict | None = None) -> list:
+    textos = [item.get("id"), item.get("nombre")]
+    textos.extend(item.get("aliases") or [])
+    ficha = None
+    if isinstance(fichas, dict):
+        ficha = fichas.get(str(item.get("id") or ""))
+        if not isinstance(ficha, dict):
+            nombre = str(item.get("nombre") or "")
+            ficha = next(
+                (
+                    valor
+                    for valor in fichas.values()
+                    if isinstance(valor, dict) and str(valor.get("nombre") or "") == nombre
+                ),
+                None,
+            )
+    if isinstance(ficha, dict):
+        textos.extend([ficha.get("id"), ficha.get("nombre")])
+        textos.extend(ficha.get("aliases") or [])
+    return textos
+
+
+def override_ns_de_ubicacion(item: dict, fichas: dict | None = None) -> str | None:
+    """Devuelve NORTE, SUR o vacío si hay asignación manual. None si no hay override."""
+    if not isinstance(item, dict):
+        return None
+    overrides = cargar_overrides_ns()
+    if not overrides:
+        return None
+    claves = set()
+    for texto in _textos_clasificacion_ns(item, fichas):
+        claves |= _claves_cruce_ns(texto)
+        bruto = str(texto or "").strip().upper()
+        if bruto:
+            claves.add(bruto)
+    if not claves:
+        return None
+    for clave, valor in overrides.items():
+        if not isinstance(valor, dict):
+            continue
+        propias = set(valor.get("claves") or [])
+        propias |= _claves_cruce_ns(clave)
+        propias |= _claves_cruce_ns(valor.get("id"))
+        propias |= _claves_cruce_ns(valor.get("nombre"))
+        propias.add(str(clave or "").strip().upper())
+        if not (claves & {str(item_clave) for item_clave in propias if item_clave}):
+            continue
+        sector = str(valor.get("zona_sector") or "").strip().upper()
+        if sector in {"NORTE", "SUR"}:
+            return sector
+        return ""
+    return None
+
+
 def clasificacion_ns_de_ubicacion(item: dict, mapa: dict | None = None, fichas: dict | None = None) -> str:
-    """NORTE, SUR o vacío si la ubicación no aparece en UBICACION Y MCI.xlsx."""
+    """NORTE, SUR o vacío. La asignación manual prevalece sobre UBICACION Y MCI.xlsx."""
     if not isinstance(item, dict):
         return ""
+    manual = override_ns_de_ubicacion(item, fichas)
+    if manual is not None:
+        return manual
     datos = mapa if isinstance(mapa, dict) else cargar_clasificacion_ns()
     claves_mapa = datos.get("claves") if isinstance(datos.get("claves"), dict) else datos
     if not isinstance(claves_mapa, dict) or not claves_mapa:
@@ -19999,6 +20090,114 @@ def clasificacion_ns_de_ubicacion(item: dict, mapa: dict | None = None, fichas: 
             if sector in {"NORTE", "SUR"}:
                 return sector
     return ""
+
+
+def _invalidar_cache_clasificacion_ns() -> None:
+    for funcion in (
+        globals().get("_inventario_pozos_vista_cache"),
+        globals().get("_clasificacion_ns_ubicaciones"),
+    ):
+        try:
+            if funcion is not None:
+                funcion.clear()
+        except Exception:
+            pass
+
+
+def respaldar_zonas_norte_sur() -> str:
+    """Respalda overrides N/S y el catálogo antes de guardar una asignación."""
+    carpeta = os.path.join(UBICACIONES_EXCEL_DIR, "respaldos_zonas_ns")
+    os.makedirs(carpeta, exist_ok=True)
+    sello = datetime.now().strftime("%Y%m%d_%H%M%S")
+    destino = ""
+    if os.path.isfile(ZONAS_NS_FILE):
+        destino = os.path.join(carpeta, f"zonas_norte_sur_{sello}.json")
+        shutil.copy2(ZONAS_NS_FILE, destino)
+        if not os.path.isfile(destino):
+            raise OSError("No se pudo respaldar la clasificación Norte/Sur.")
+    if os.path.isfile(UBICACIONES_FILE):
+        copia = os.path.join(carpeta, f"ubicaciones_equipos_{sello}.json")
+        shutil.copy2(UBICACIONES_FILE, copia)
+        if not os.path.isfile(copia) or os.path.getsize(copia) <= 0:
+            raise OSError("No se pudo respaldar ubicaciones_equipos.json.")
+        if not destino:
+            destino = copia
+    return destino
+
+
+def _claves_override_ns(*textos) -> set[str]:
+    claves = set()
+    for texto in textos:
+        if isinstance(texto, (list, tuple, set)):
+            claves |= _claves_override_ns(*texto)
+            continue
+        claves |= _claves_cruce_ns(texto)
+        bruto = str(texto or "").strip().upper()
+        if bruto:
+            claves.add(bruto)
+    return {clave for clave in claves if clave}
+
+
+def guardar_zona_norte_sur(ficha_id: str, nombre: str, zona_ns: str, ficha_previa: dict | None = None) -> str | None:
+    """Guarda la zona Norte/Sur sin modificar prefijo, sector ni historial."""
+    try:
+        os.makedirs(UBICACIONES_EXCEL_DIR, exist_ok=True)
+        respaldar_zonas_norte_sur()
+        actuales = cargar_overrides_ns()
+        previa = ficha_previa if isinstance(ficha_previa, dict) else {}
+        claves = _claves_override_ns(
+            ficha_id,
+            nombre,
+            previa.get("id"),
+            previa.get("nombre"),
+            previa.get("aliases") or [],
+        )
+        limpios = {}
+        for clave, valor in actuales.items():
+            if not isinstance(valor, dict):
+                continue
+            propias = _claves_override_ns(clave, valor.get("id"), valor.get("nombre"), valor.get("claves") or [])
+            if claves & propias:
+                continue
+            limpios[str(clave)] = valor
+        sector = zona_ns if zona_ns in {"NORTE", "SUR"} else ""
+        limpios[str(ficha_id or nombre)] = {
+            "id": str(ficha_id or ""),
+            "nombre": str(nombre or ""),
+            "zona_sector": sector,
+            "claves": sorted(claves),
+            "actualizado": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }
+        escribir_json(ZONAS_NS_FILE, {"asignaciones": limpios})
+        _invalidar_cache_clasificacion_ns()
+        try:
+            persistencia.respaldar_cambios("Clasificación Norte/Sur de ubicación")
+        except Exception:
+            pass
+        return None
+    except Exception as exc:
+        return f"No se guardó la zona Norte/Sur: {exc}"
+
+
+def quitar_zona_norte_sur(ficha: dict) -> None:
+    if not isinstance(ficha, dict) or not os.path.isfile(ZONAS_NS_FILE):
+        return
+    try:
+        respaldar_zonas_norte_sur()
+        actuales = cargar_overrides_ns()
+        claves = _claves_override_ns(ficha.get("id"), ficha.get("nombre"), ficha.get("aliases") or [])
+        limpios = {}
+        for clave, valor in actuales.items():
+            if not isinstance(valor, dict):
+                continue
+            propias = _claves_override_ns(clave, valor.get("id"), valor.get("nombre"), valor.get("claves") or [])
+            if claves & propias:
+                continue
+            limpios[str(clave)] = valor
+        escribir_json(ZONAS_NS_FILE, {"asignaciones": limpios})
+        _invalidar_cache_clasificacion_ns()
+    except Exception:
+        pass
 
 
 def asignar_clasificacion_ns(items: list[dict]) -> list[dict]:
