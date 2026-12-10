@@ -53,6 +53,7 @@ ARCHIVOS_DATOS = (
     "database/conciliacion_programados.json",
     "actividades_cuadrillas.json",
     "personal_cuadrillas.json",
+    "personal_extras_manuales.json",
     "vehiculos_ot.json",
     "soporte_refacciones.json",
     ARCHIVO_OT_LIBERADAS,

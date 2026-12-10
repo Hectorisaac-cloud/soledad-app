@@ -110,6 +110,7 @@ ACTIVIDADES_FILE = "actividades_cuadrillas.json"
 CATALOGO_ACTIVIDADES_XLSX = os.path.join("assets", "catalogo_actividades.xlsx")
 HOJA_CATALOGO_ACTIVIDADES = "ACTIVIDADES POR ESPECIALIDAD DE"
 PERSONAL_FILE = "personal_cuadrillas.json"
+PERSONAL_EXTRAS_FILE = "personal_extras_manuales.json"
 LISTA_ASISTENCIA_FILE = os.path.join(DATABASE_DIR, "lista_asistencia.xlsx")
 CALENDARIO_ASISTENCIA_FILE = os.path.join(DATABASE_DIR, "calendario_asistencia.xlsx")
 PERSONAL_OTRO = "Otro / captura libre"
@@ -5963,27 +5964,73 @@ def detalle_jornada_asistencia(cuadrilla: str, dia: date | None) -> dict | None:
     }
 
 
-def _combinar_personal_con_lista(base: dict) -> dict:
-    lista = leer_lista_asistencia()
-    if not lista.get("disponible"):
-        return base
-    posiciones = base.setdefault("posiciones", {})
-    for cuadrilla, item in (lista.get("posiciones") or {}).items():
-        limpio = _item_personal_limpio(item)
-        if any(limpio.get(k) for k in ("mecanico", "ayudante", "apoyo", "codigo")):
-            posiciones[cuadrilla] = limpio
-    apoyo = [str(n).strip() for n in (lista.get("extras") or []) if str(n).strip()]
-    apoyo_cf = {n.casefold() for n in apoyo}
-    manuales = []
-    vistos = set(apoyo_cf)
-    for nombre in base.get("extras") or []:
-        texto = str(nombre or "").strip()
+def _nombre_personal_limpio(valor) -> str:
+    if valor is None:
+        return ""
+    try:
+        if pd.isna(valor):
+            return ""
+    except (TypeError, ValueError):
+        pass
+    texto = " ".join(str(valor).split())
+    if texto.casefold() in {"", "nan", "none", "nat", "<na>"}:
+        return ""
+    return texto
+
+
+def _nombres_unicos(valores) -> list[str]:
+    salida = []
+    vistos = set()
+    for valor in valores or []:
+        texto = _nombre_personal_limpio(valor)
         clave = texto.casefold()
         if texto and clave not in vistos:
-            manuales.append(texto)
+            salida.append(texto)
             vistos.add(clave)
-    base["extras"] = apoyo + manuales
-    base["fuente_lista"] = LISTA_ASISTENCIA_FILE
+    return salida
+
+
+def _manuales_desde_registro(datos: dict, apoyo_cf: set[str] | None = None) -> list[str]:
+    """Trabajadores agregados a mano. El archivo propio manda si ya existe."""
+    apoyo_cf = apoyo_cf or set()
+    if isinstance(datos, dict) and isinstance(datos.get("extras_manuales"), list):
+        return [
+            nombre
+            for nombre in _nombres_unicos(datos.get("extras_manuales"))
+            if nombre.casefold() not in apoyo_cf
+        ]
+    if os.path.isfile(PERSONAL_EXTRAS_FILE):
+        guardados = leer_json(PERSONAL_EXTRAS_FILE, {})
+        if isinstance(guardados, dict) and isinstance(guardados.get("extras_manuales"), list):
+            return [
+                nombre
+                for nombre in _nombres_unicos(guardados.get("extras_manuales"))
+                if nombre.casefold() not in apoyo_cf
+            ]
+        if isinstance(guardados, list):
+            return [nombre for nombre in _nombres_unicos(guardados) if nombre.casefold() not in apoyo_cf]
+    manuales = []
+    for nombre in _nombres_unicos((datos or {}).get("extras") or []):
+        if nombre.casefold() not in apoyo_cf:
+            manuales.append(nombre)
+    return manuales
+
+
+def _combinar_personal_con_lista(base: dict) -> dict:
+    lista = leer_lista_asistencia()
+    apoyo = []
+    if lista.get("disponible"):
+        posiciones = base.setdefault("posiciones", {})
+        for cuadrilla, item in (lista.get("posiciones") or {}).items():
+            limpio = _item_personal_limpio(item)
+            if any(limpio.get(k) for k in ("mecanico", "ayudante", "apoyo", "codigo")):
+                posiciones[cuadrilla] = limpio
+        apoyo = _nombres_unicos(lista.get("extras") or [])
+        base["fuente_lista"] = LISTA_ASISTENCIA_FILE
+    apoyo_cf = {n.casefold() for n in apoyo}
+    manuales = _manuales_desde_registro(base, apoyo_cf)
+    base["extras_manuales"] = manuales
+    base["extras"] = apoyo + [nombre for nombre in manuales if nombre.casefold() not in apoyo_cf]
     return base
 
 
@@ -6002,19 +6049,153 @@ def cargar_personal_cuadrillas() -> dict:
             base["posiciones"][cuadrilla] = _item_personal_limpio({})
     extras = datos.get("extras") or []
     if isinstance(extras, list):
-        limpios = []
-        vistos = set()
-        for nombre in extras:
-            texto = str(nombre or "").strip()
-            if texto and texto.casefold() not in vistos:
-                limpios.append(texto)
-                vistos.add(texto.casefold())
-        base["extras"] = limpios
+        base["extras"] = _nombres_unicos(extras)
+    if isinstance(datos.get("extras_manuales"), list):
+        base["extras_manuales"] = _nombres_unicos(datos.get("extras_manuales"))
     return _combinar_personal_con_lista(base)
 
 
-def guardar_personal_cuadrillas(datos: dict) -> None:
-    escribir_json(PERSONAL_FILE, datos)
+def invalidar_cache_personal() -> None:
+    for funcion in (globals().get("_leer_lista_asistencia_cache"),):
+        try:
+            if funcion is not None:
+                funcion.clear()
+        except Exception:
+            pass
+
+
+def _escribir_json_atomico(ruta: str, datos) -> None:
+    carpeta = os.path.dirname(os.path.abspath(ruta)) or "."
+    fd, temporal = tempfile.mkstemp(prefix="personal_", suffix=".tmp", dir=carpeta)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as archivo:
+            json.dump(datos, archivo, ensure_ascii=False, indent=2)
+            archivo.flush()
+            os.fsync(archivo.fileno())
+        os.replace(temporal, ruta)
+    except Exception:
+        try:
+            os.remove(temporal)
+        except OSError:
+            pass
+        raise
+
+
+def respaldar_personal_cuadrillas() -> None:
+    carpeta = os.path.join(DATABASE_DIR, "respaldos_personal")
+    os.makedirs(carpeta, exist_ok=True)
+    sello = datetime.now().strftime("%Y%m%d_%H%M%S")
+    for ruta, prefijo in (
+        (PERSONAL_FILE, "personal_cuadrillas"),
+        (PERSONAL_EXTRAS_FILE, "personal_extras_manuales"),
+    ):
+        if not os.path.isfile(ruta):
+            continue
+        destino = os.path.join(carpeta, f"{prefijo}_{sello}.json")
+        shutil.copy2(ruta, destino)
+        if not os.path.isfile(destino) or os.path.getsize(destino) <= 0:
+            raise OSError(f"No se pudo respaldar {ruta}.")
+
+
+def guardar_personal_cuadrillas(datos: dict) -> str | None:
+    try:
+        respaldar_personal_cuadrillas()
+        manuales = _nombres_unicos(datos.get("extras_manuales") or [])
+        payload = dict(datos)
+        payload["extras_manuales"] = manuales
+        _escribir_json_atomico(PERSONAL_FILE, payload)
+        try:
+            _escribir_json_atomico(PERSONAL_EXTRAS_FILE, {"extras_manuales": manuales})
+        except OSError:
+            pass
+        invalidar_cache_personal()
+        leido = leer_json(PERSONAL_FILE, {})
+        guardados = {
+            nombre.casefold()
+            for nombre in _nombres_unicos((leido or {}).get("extras_manuales") if isinstance(leido, dict) else [])
+        }
+        faltantes = [nombre for nombre in manuales if nombre.casefold() not in guardados]
+        if faltantes:
+            return "No se conservó el personal extra recién capturado. Vuelve a guardar."
+        try:
+            persistencia.respaldar_cambios("Personal y coberturas")
+        except Exception:
+            pass
+        return None
+    except PermissionError:
+        return f"No se pudo guardar {PERSONAL_FILE}: el archivo está bloqueado. Ciérralo e inténtalo de nuevo."
+    except OSError as exc:
+        bloqueado = getattr(exc, "winerror", None) in {32, 33} or getattr(exc, "errno", None) in {13, 11, 16}
+        if bloqueado:
+            return f"No se pudo guardar {PERSONAL_FILE}: el archivo está bloqueado. Ciérralo e inténtalo de nuevo."
+        return f"No se pudo guardar el personal: {exc}"
+    except Exception as exc:
+        return f"No se pudo guardar el personal: {exc}"
+
+
+def _valor_celda_personal_extra(cambio) -> object:
+    if not isinstance(cambio, dict):
+        return cambio
+    for clave in ("Nombre", "Personal extra (puede cubrir)", "0", 0):
+        if clave in cambio:
+            return cambio[clave]
+    for valor in cambio.values():
+        if _nombre_personal_limpio(valor):
+            return valor
+    return ""
+
+
+def nombres_editor_personal_extra(editado, base: pd.DataFrame | None = None) -> list[str]:
+    """Lee filas nuevas y editadas del editor, sin vacíos y con espacios limpios."""
+    nombres: list[str] = []
+    vistos: set[str] = set()
+
+    def agregar(valor) -> None:
+        nombre = _nombre_personal_limpio(valor)
+        clave = nombre.casefold()
+        if nombre and clave not in vistos:
+            nombres.append(nombre)
+            vistos.add(clave)
+
+    if isinstance(editado, pd.DataFrame) and not editado.empty:
+        if "Nombre" in editado.columns:
+            serie = editado["Nombre"].tolist()
+        elif "Personal extra (puede cubrir)" in editado.columns:
+            serie = editado["Personal extra (puede cubrir)"].tolist()
+        else:
+            serie = editado.iloc[:, 0].tolist()
+        for valor in serie:
+            agregar(valor)
+
+    estado = st.session_state.get("editor_personal_extras")
+    if isinstance(estado, dict) and isinstance(base, pd.DataFrame):
+        if "Nombre" in base.columns:
+            filas = list(base["Nombre"].tolist())
+        elif len(base.columns):
+            filas = list(base.iloc[:, 0].tolist())
+        else:
+            filas = []
+        editadas = estado.get("edited_rows") or {}
+        if isinstance(editadas, dict):
+            for indice, cambio in editadas.items():
+                try:
+                    pos = int(indice)
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= pos < len(filas):
+                    filas[pos] = _valor_celda_personal_extra(cambio)
+        borradas = set()
+        for indice in estado.get("deleted_rows") or []:
+            try:
+                borradas.add(int(indice))
+            except (TypeError, ValueError):
+                continue
+        filas = [valor for indice, valor in enumerate(filas) if indice not in borradas]
+        for agregada in estado.get("added_rows") or []:
+            filas.append(_valor_celda_personal_extra(agregada))
+        for valor in filas:
+            agregar(valor)
+    return nombres
 
 
 def posicion_personal_cuadrilla(cuadrilla: str) -> dict:
@@ -14501,6 +14682,9 @@ def render_editor_actividades_cuadrilla() -> None:
 
 
 def render_editor_personal_cuadrillas() -> None:
+    aviso = st.session_state.pop("personal_guardado_aviso", None)
+    if aviso:
+        st.success(aviso)
     st.markdown("**Dotación titular por posición oficial**")
     lista = leer_lista_asistencia()
     cal = leer_calendario_asistencia()
@@ -14556,7 +14740,17 @@ def render_editor_personal_cuadrillas() -> None:
             hide_index=True,
             use_container_width=True,
         )
-    extras_manuales = [n for n in (datos.get("extras") or []) if str(n).casefold() not in apoyo_cf]
+    extras_manuales = [
+        _nombre_personal_limpio(n)
+        for n in (datos.get("extras_manuales") or [])
+        if _nombre_personal_limpio(n) and _nombre_personal_limpio(n).casefold() not in apoyo_cf
+    ]
+    if not extras_manuales:
+        extras_manuales = [
+            _nombre_personal_limpio(n)
+            for n in (datos.get("extras") or [])
+            if _nombre_personal_limpio(n) and _nombre_personal_limpio(n).casefold() not in apoyo_cf
+        ]
     extras_df = pd.DataFrame({"Nombre": extras_manuales})
     if extras_df.empty:
         extras_df = pd.DataFrame({"Nombre": [""]})
@@ -14586,22 +14780,51 @@ def render_editor_personal_cuadrillas() -> None:
         if lista.get("disponible"):
             for cuadrilla, item_lista in (lista.get("posiciones") or {}).items():
                 posiciones[cuadrilla] = _item_personal_limpio(item_lista)
-        extras = []
-        vistos = set()
-        for nombre in apoyos:
+        capturados = nombres_editor_personal_extra(extras_ed, extras_df)
+        manuales = []
+        vistos = set(apoyo_cf)
+        for nombre in capturados:
             clave = nombre.casefold()
             if clave not in vistos:
-                extras.append(nombre)
+                manuales.append(nombre)
                 vistos.add(clave)
-        for _, fila in extras_ed.iterrows():
-            nombre = str(fila.get("Nombre") or "").strip()
+        extras = []
+        vistos_extras = set()
+        for nombre in list(apoyos) + manuales:
             clave = nombre.casefold()
-            if nombre and clave not in vistos:
+            if nombre and clave not in vistos_extras:
                 extras.append(nombre)
-                vistos.add(clave)
-        guardar_personal_cuadrillas({"posiciones": posiciones, "extras": extras})
-        st.success(f"Dotación actualizada en {PERSONAL_FILE}. La captura usará estos titulares.")
-        st.rerun()
+                vistos_extras.add(clave)
+        error = guardar_personal_cuadrillas(
+            {"posiciones": posiciones, "extras": extras, "extras_manuales": manuales}
+        )
+        if error:
+            st.error(error)
+        else:
+            invalidar_cache_personal()
+            bolsa = {nombre.casefold() for nombre in bolsa_nombres_personal()}
+            ausentes = [nombre for nombre in manuales if nombre.casefold() not in bolsa]
+            if ausentes:
+                st.error(
+                    "El personal se guardó, pero no quedó disponible para coberturas: "
+                    + ", ".join(ausentes)
+                    + "."
+                )
+            else:
+                if manuales:
+                    detalle = ", ".join(manuales)
+                    aviso_ok = (
+                        f"Personal y coberturas guardados en {PERSONAL_FILE}. "
+                        f"Personal extra disponible: {detalle}."
+                    )
+                else:
+                    aviso_ok = (
+                        f"Dotación actualizada en {PERSONAL_FILE}. "
+                        "La captura usará estos titulares."
+                    )
+                st.session_state.personal_guardado_aviso = aviso_ok
+                st.session_state.pop("editor_personal_extras", None)
+                st.rerun()
     if cal.get("disponible"):
         st.markdown("**Registro de jornadas por cuadrilla**")
         st.caption(f"{cal.get('titulo') or 'Calendario de asistencia'} · `{CALENDARIO_ASISTENCIA_FILE}`.")
