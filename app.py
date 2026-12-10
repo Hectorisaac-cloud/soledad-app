@@ -28732,6 +28732,20 @@ def _estilo_entrada_datos() -> None:
             .verif-caja-titulo.registrada { color: #7dd3fc; }
             .verif-caja-titulo.programada { color: #fcd34d; }
             .verif-caja-titulo.confirmada { color: #86efac; }
+            .verif-caja-titulo.vincular { color: #c4b5fd; }
+            .vinc-item {
+                background: #0f172a;
+                border: 1px solid #334155;
+                border-radius: 10px;
+                padding: 0.55rem 0.65rem;
+                margin: 0 0 0.45rem;
+                color: #e2e8f0;
+                font-size: 0.86rem;
+                line-height: 1.35;
+            }
+            .vinc-item.sel { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8 inset; }
+            .vinc-item b { color: #f8fafc; }
+            .vinc-item .meta { color: #94a3b8; font-size: 0.78rem; }
             .verif-dato {
                 margin: 0.28rem 0;
                 color: #e2e8f0;
@@ -29601,7 +29615,7 @@ def _cruzar_conciliacion_programados(
     return salida
 
 
-def _confirmar_enlace_conciliacion(item: dict, mes_clave: str) -> str | None:
+def _confirmar_enlace_conciliacion(item: dict, mes_clave: str, *, manual: bool = False) -> str | None:
     """Guarda el enlace en la conciliación. No modifica la bitácora."""
     registro = item.get("bitacora") if isinstance(item.get("bitacora"), dict) else None
     if not registro or not registro.get("id"):
@@ -29615,6 +29629,12 @@ def _confirmar_enlace_conciliacion(item: dict, mes_clave: str) -> str | None:
         if guardado.get("estatus") == "Realizado" and str(guardado.get("bitacora_id") or "") == identificador:
             return "Ese registro de bitácora ya está vinculado a otra actividad."
     fecha_registro = registro.get("fecha")
+    dia_prog = _dia_conciliacion(item.get("fecha"))
+    delta = None
+    if isinstance(fecha_registro, date) and isinstance(dia_prog, date):
+        delta = abs((fecha_registro - dia_prog).days)
+    elif isinstance(item.get("delta"), int):
+        delta = item.get("delta")
     datos[clave] = {
         "estatus": "Realizado",
         "firma": _firma_actividad_conciliacion(item),
@@ -29629,14 +29649,58 @@ def _confirmar_enlace_conciliacion(item: dict, mes_clave: str) -> str | None:
         "tipo": str(item.get("tipo") or ""),
         "fecha_programada": str(item.get("fecha") or ""),
         "resumen": item.get("resumen") or _resumen_bitacora_conciliacion(registro),
-        "delta_dias": item.get("delta") if isinstance(item.get("delta"), int) else None,
+        "delta_dias": delta,
         "mes_clave": mes_clave,
         "especialidad": _especialidad_conciliacion(item),
         "slot": str(item.get("slot") or ""),
         "nro": str(item.get("nro") or ""),
+        "vinculo_manual": bool(manual),
         "confirmado": datetime.now().isoformat(timespec="seconds"),
     }
-    _persistir_conciliacion_programados(datos, "Conciliación confirmada de mantenimiento programado")
+    motivo = (
+        "Vinculación manual de mantenimiento programado"
+        if manual
+        else "Conciliación confirmada de mantenimiento programado"
+    )
+    _persistir_conciliacion_programados(datos, motivo)
+    return None
+
+
+def _desvincular_enlace_conciliacion(item: dict, mes_clave: str = "") -> str | None:
+    """Quita un enlace confirmado (manual o automático) sin tocar la bitácora."""
+    datos = _leer_conciliacion_programados()
+    clave = _clave_guardado_conciliacion(datos, item)
+    guardado = datos.get(clave) if clave else None
+    if not isinstance(guardado, dict) or guardado.get("estatus") != "Realizado":
+        # Fallback por bitácora_id + firma de actividad programada.
+        bit_id = ""
+        registro = item.get("bitacora") if isinstance(item.get("bitacora"), dict) else None
+        if registro:
+            bit_id = str(registro.get("id") or "")
+        if not bit_id:
+            bit_id = str(item.get("bitacora_id") or "")
+        clave_alt = ""
+        for otra, valor in datos.items():
+            if not isinstance(valor, dict) or valor.get("estatus") != "Realizado":
+                continue
+            if bit_id and str(valor.get("bitacora_id") or "") == bit_id:
+                clave_alt = str(otra)
+                break
+            if item.get("id") and str(otra) == str(item.get("id")):
+                clave_alt = str(otra)
+                break
+        if not clave_alt:
+            return "No hay un vínculo activo para deshacer."
+        clave = clave_alt
+        guardado = datos.get(clave)
+    if not isinstance(guardado, dict):
+        return "No hay un vínculo activo para deshacer."
+    del datos[clave]
+    _persistir_conciliacion_programados(
+        datos,
+        "Vinculación de mantenimiento programado deshecha"
+        + (f" ({mes_clave})" if mes_clave else ""),
+    )
     return None
 
 
@@ -29786,7 +29850,397 @@ def render_tarjeta_verificacion(
             ):
                 st.session_state.entrada_verificacion = clave
                 st.session_state.entrada_seguimiento = None
+                st.session_state.entrada_vinculacion = None
                 st.rerun()
+
+
+def _cuadrillas_default_vinculacion(especialidad: str) -> list[str]:
+    if especialidad == "ubm":
+        return [nombre for nombre in ORDEN_CUADRILLAS_OFICIAL if nombre.startswith("Mecánico")]
+    if especialidad == "electricos":
+        return [nombre for nombre in ORDEN_CUADRILLAS_OFICIAL if "lectri" in _sin_acentos(nombre).casefold()]
+    if especialidad == "instrumentos":
+        return [nombre for nombre in ORDEN_CUADRILLAS_OFICIAL if "instrument" in _sin_acentos(nombre).casefold()]
+    return list(ORDEN_CUADRILLAS_OFICIAL)
+
+
+def _opciones_cuadrillas_vinculacion() -> list[str]:
+    return list(ORDEN_CUADRILLAS_OFICIAL)
+
+
+def _registros_bitacora_vinculacion(desde: date, hasta: date) -> list[dict]:
+    """Actividades de bitácora en el rango (incluidas sin código de pozo, para vínculo manual)."""
+    if not isinstance(desde, date) or not isinstance(hasta, date) or desde > hasta:
+        return []
+    base = bitacora_con_fechas(cargar_bitacora())
+    if base is None or base.empty:
+        return []
+    equivalencias = _indice_equivalencia_conciliacion()
+    registros = []
+    vistos: set[str] = set()
+    for _, fila in base.iterrows():
+        dia = _dia_conciliacion(fila.get("_fecha"))
+        if dia is None or dia < desde or dia > hasta:
+            continue
+        textos = [
+            fila.get("POZO"),
+            fila.get("UBICACIÓN"),
+            fila.get("UBICACION"),
+            fila.get("EQUIPO/UBICACIÓN"),
+            fila.get("EQUIPO/UBICACION"),
+            fila.get("EQUIPO"),
+            fila.get("SECTOR"),
+        ]
+        perfil = _perfil_equipo_conciliacion(*[str(texto or "") for texto in textos], equivalencias=equivalencias)
+        identificador = id_registro_fila(fila)
+        if not identificador or identificador in vistos:
+            continue
+        vistos.add(identificador)
+        secuencia = numero_secuencia_actividad(fila.get("SECUENCIA"))
+        registros.append(
+            {
+                "id": identificador,
+                "fecha": dia,
+                "perfil": perfil,
+                "tipo": _texto_actividad(fila.get("TIPO DE ACTIVIDAD")),
+                "corta": _texto_actividad(fila.get("ACTIVIDAD CORTA")),
+                "pozo": _texto_actividad(
+                    fila.get("POZO") or fila.get("UBICACIÓN") or fila.get("EQUIPO/UBICACIÓN") or fila.get("EQUIPO")
+                ),
+                "cuadrilla": etiqueta_cuadrilla_historial(str(fila.get("CUADRILLA") or "")),
+                "mecanico": _texto_actividad(
+                    fila.get("MECANICO EN TURNO") or fila.get("MECANICO TITULAR") or fila.get("PERSONAL")
+                ),
+                "descripcion": _texto_actividad(
+                    fila.get("DESCRIPCIÓN DE LA ACTIVIDAD") or fila.get("DESCRIPCION DE LA ACTIVIDAD")
+                ),
+                "secuencia": secuencia,
+            }
+        )
+    registros.sort(key=lambda item: (item.get("fecha") or date.min, str(item.get("secuencia") or ""), item["id"]))
+    return registros
+
+
+def _ids_bitacora_ya_vinculados() -> set[str]:
+    datos = _leer_conciliacion_programados()
+    return {
+        str(guardado.get("bitacora_id"))
+        for guardado in datos.values()
+        if isinstance(guardado, dict)
+        and guardado.get("estatus") == "Realizado"
+        and str(guardado.get("bitacora_id") or "").strip()
+    }
+
+
+def _filtrar_registros_vinculacion(
+    registros: list[dict],
+    cuadrillas: list[str],
+    *,
+    excluir_vinculados: bool = True,
+) -> list[dict]:
+    reservados = _ids_bitacora_ya_vinculados() if excluir_vinculados else set()
+    claves = {clave_cuadrilla_oficial(nombre) for nombre in (cuadrillas or []) if str(nombre or "").strip()}
+    salida = []
+    for registro in registros or []:
+        if excluir_vinculados and str(registro.get("id") or "") in reservados:
+            continue
+        if claves and clave_cuadrilla_oficial(str(registro.get("cuadrilla") or "")) not in claves:
+            continue
+        salida.append(registro)
+    return salida
+
+
+def _puntaje_afin_vinculacion(actividad: dict, registro: dict | None) -> tuple:
+    """Menor puntaje = mejor afinidad (pozo/ubicación y fecha)."""
+    if not isinstance(registro, dict):
+        return (2, 9999, str(actividad.get("id") or ""))
+    equivalencias = _indice_equivalencia_conciliacion()
+    perfil_a = _perfil_equipo_conciliacion(
+        str(actividad.get("codigo") or ""),
+        str(actividad.get("equipo") or ""),
+        equivalencias=equivalencias,
+    )
+    perfil_b = registro.get("perfil") if isinstance(registro.get("perfil"), dict) else {}
+    calidad = _calidad_cruce_equipo(perfil_a, perfil_b) if perfil_b else ""
+    afin_pozo = 0 if calidad else 1
+    dia_a = _dia_conciliacion(actividad.get("fecha"))
+    dia_b = registro.get("fecha") if isinstance(registro.get("fecha"), date) else None
+    delta = abs((dia_b - dia_a).days) if isinstance(dia_a, date) and isinstance(dia_b, date) else 9999
+    return (afin_pozo, delta, str(actividad.get("id") or ""))
+
+
+def _ordenar_programadas_vinculacion(actividades: list[dict], registro: dict | None) -> list[dict]:
+    return sorted(actividades or [], key=lambda item: _puntaje_afin_vinculacion(item, registro))
+
+
+def _html_tarjeta_registro_vinculacion(registro: dict) -> str:
+    fecha = registro["fecha"].strftime("%d/%m/%Y") if isinstance(registro.get("fecha"), date) else "—"
+    ot = f"OT {registro['secuencia']}" if registro.get("secuencia") else "Sin OT"
+    return (
+        f'<div class="vinc-item">'
+        f"<b>{html.escape(str(registro.get('pozo') or 'Sin ubicación'))}</b><br>"
+        f'{html.escape(str(registro.get("descripcion") or registro.get("corta") or registro.get("tipo") or "—"))}<br>'
+        f'<span class="meta">{html.escape(fecha)} · {html.escape(ot)} · '
+        f'{html.escape(str(registro.get("cuadrilla") or "—"))}</span></div>'
+    )
+
+
+def _html_tarjeta_programada_vinculacion(item: dict, registro: dict | None = None) -> str:
+    afin = ""
+    if isinstance(registro, dict):
+        pozo_ok, delta, _ = _puntaje_afin_vinculacion(item, registro)
+        if pozo_ok == 0:
+            afin = " · Coincidencia de pozo/ubicación"
+        if isinstance(delta, int) and delta < 9999:
+            afin += f" · {_texto_delta_conciliacion(delta)}"
+    return (
+        f'<div class="vinc-item">'
+        f"<b>{html.escape(_texto_codigo_equipo_seguimiento(item))}</b><br>"
+        f'{html.escape(str(item.get("actividad") or item.get("tipo") or "—"))}<br>'
+        f'<span class="meta">Programada: '
+        f'{html.escape(_fecha_visible_conciliacion(item.get("fecha")) or "—")}'
+        f"{html.escape(afin)}</span></div>"
+    )
+
+
+def render_tarjeta_vinculacion_manual(mes_clave: str) -> None:
+    with st.container(border=True):
+        st.markdown('<p class="entrada-tarjeta-titulo">VINCULACIÓN MANUAL</p>', unsafe_allow_html=True)
+        st.caption(
+            "Empareja a mano una actividad de bitácora con una programada pendiente. "
+            "El vínculo queda en SEGUIMIENTO y Vista Previa."
+        )
+        columnas = st.columns(3)
+        for columna, (clave, titulo) in zip(columnas, _ESPECIALIDADES_VERIFICACION):
+            with columna:
+                st.markdown(
+                    f'<p class="verif-bloque-titulo">{html.escape(titulo)}</p>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "Abrir vinculación",
+                    key=f"vinc_abrir_{clave}_{mes_clave}",
+                    use_container_width=True,
+                ):
+                    st.session_state.entrada_vinculacion = clave
+                    st.session_state.entrada_verificacion = None
+                    st.session_state.entrada_seguimiento = None
+                    st.rerun()
+
+
+def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad: str) -> None:
+    titulo = _titulo_especialidad_verificacion(especialidad)
+    if st.button(
+        "← Volver a ENTRADA DE DATOS",
+        key=f"vinc_volver_{especialidad}_{mes_clave}",
+        use_container_width=True,
+    ):
+        st.session_state.entrada_vinculacion = None
+        st.rerun()
+    st.caption(f"Mes del programa: {etiqueta_mes(mes_clave)} · Especialidad: {titulo}.")
+    aviso = st.session_state.pop("conciliacion_aviso", None)
+    if isinstance(aviso, dict) and aviso.get("mes") == mes_clave:
+        if aviso.get("tipo") == "ok":
+            st.success(str(aviso.get("texto") or "Cambio guardado."))
+        else:
+            st.warning(str(aviso.get("texto") or "No se pudo guardar el cambio."))
+
+    inicio_mes = date(anio, mes, 1)
+    fin_mes = date(anio, mes, calendar.monthrange(anio, mes)[1])
+    clave_desde = f"vinc_desde_{especialidad}_{mes_clave}"
+    clave_hasta = f"vinc_hasta_{especialidad}_{mes_clave}"
+    if not isinstance(st.session_state.get(clave_desde), date):
+        jornada = st.session_state.get("admin_jornada")
+        st.session_state[clave_desde] = jornada if isinstance(jornada, date) else inicio_mes
+    if not isinstance(st.session_state.get(clave_hasta), date):
+        jornada = st.session_state.get("admin_jornada")
+        st.session_state[clave_hasta] = jornada if isinstance(jornada, date) else fin_mes
+    col_desde, col_hasta, col_cuad = st.columns([1, 1, 1.6])
+    with col_desde:
+        desde = st.date_input("Desde", key=clave_desde)
+    with col_hasta:
+        hasta = st.date_input("Hasta", key=clave_hasta)
+    clave_cuad = f"vinc_cuad_{especialidad}_{mes_clave}"
+    opciones_cuad = _opciones_cuadrillas_vinculacion()
+    if clave_cuad not in st.session_state:
+        st.session_state[clave_cuad] = _cuadrillas_default_vinculacion(especialidad)
+    with col_cuad:
+        cuadrillas = st.multiselect(
+            "Cuadrillas",
+            opciones_cuad,
+            key=clave_cuad,
+            help="UBM preselecciona Mecánicos; puedes sumar otras cuadrillas por relevo o apoyo.",
+        )
+    if not isinstance(desde, date) or not isinstance(hasta, date) or isinstance(desde, datetime) or isinstance(hasta, datetime):
+        st.warning("Selecciona un rango de fechas válido.")
+        return
+    if desde > hasta:
+        st.warning("La fecha inicial queda después de la final.")
+        return
+    if not cuadrillas:
+        st.warning("Selecciona al menos una cuadrilla.")
+        return
+
+    cruce, avisos = _cruce_verificacion(mes_clave, anio, mes)
+    for texto in avisos:
+        st.warning(texto)
+    programadas = [
+        item
+        for item in cruce
+        if _especialidad_conciliacion(item) == especialidad and item.get("estado") != "confirmada"
+    ]
+    registros = _filtrar_registros_vinculacion(
+        _registros_bitacora_vinculacion(desde, hasta),
+        cuadrillas or [],
+        excluir_vinculados=True,
+    )
+    clave_bit = f"vinc_sel_bit_{especialidad}_{mes_clave}"
+    clave_prog = f"vinc_sel_prog_{especialidad}_{mes_clave}"
+    sel_bit = str(st.session_state.get(clave_bit) or "")
+    sel_prog = str(st.session_state.get(clave_prog) or "")
+    registro_sel = next((item for item in registros if str(item.get("id")) == sel_bit), None)
+    programadas = _ordenar_programadas_vinculacion(programadas, registro_sel)
+    prog_sel = next((item for item in programadas if str(item.get("id")) == sel_prog), None)
+
+    st.markdown(
+        f'<p class="entrada-tarjeta-titulo">{html.escape(titulo)} - VINCULACIÓN MANUAL</p>',
+        unsafe_allow_html=True,
+    )
+    col_reg, col_prog, col_acc = st.columns(3)
+    with col_reg:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="verif-caja-titulo registrada">ACTIVIDAD REGISTRADA</p>',
+                unsafe_allow_html=True,
+            )
+            st.caption(f"{len(registros)} sin vincular en el periodo/cuadrilla.")
+            if not registros:
+                st.info("No hay actividades de bitácora pendientes de vincular con ese filtro.")
+            else:
+                for registro in registros:
+                    ident = str(registro.get("id") or "")
+                    st.markdown(_html_tarjeta_registro_vinculacion(registro), unsafe_allow_html=True)
+                    etiqueta = "Seleccionada" if ident == sel_bit else "Seleccionar"
+                    if st.button(
+                        etiqueta,
+                        key=f"vinc_bit_{especialidad}_{mes_clave}_{ident}",
+                        use_container_width=True,
+                        type="primary" if ident == sel_bit else "secondary",
+                    ):
+                        st.session_state[clave_bit] = ident
+                        st.rerun()
+    with col_prog:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="verif-caja-titulo programada">ACTIVIDAD PROGRAMADA</p>',
+                unsafe_allow_html=True,
+            )
+            st.caption(f"{len(programadas)} pendientes del programa de {titulo}.")
+            if not programadas:
+                st.info("No hay actividades programadas pendientes en esta especialidad.")
+            else:
+                for item in programadas:
+                    ident = str(item.get("id") or "")
+                    st.markdown(
+                        _html_tarjeta_programada_vinculacion(item, registro_sel),
+                        unsafe_allow_html=True,
+                    )
+                    etiqueta = "Seleccionada" if ident == sel_prog else "Seleccionar"
+                    if st.button(
+                        etiqueta,
+                        key=f"vinc_prog_{especialidad}_{mes_clave}_{ident}",
+                        use_container_width=True,
+                        type="primary" if ident == sel_prog else "secondary",
+                    ):
+                        st.session_state[clave_prog] = ident
+                        st.rerun()
+    with col_acc:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="verif-caja-titulo vincular">VINCULAR ACTIVIDAD</p>',
+                unsafe_allow_html=True,
+            )
+            if registro_sel:
+                st.markdown("**Registrada**")
+                st.markdown(_html_tarjeta_registro_vinculacion(registro_sel), unsafe_allow_html=True)
+            else:
+                st.caption("Elige una actividad registrada.")
+            if prog_sel:
+                st.markdown("**Programada**")
+                st.markdown(
+                    _html_tarjeta_programada_vinculacion(prog_sel, registro_sel),
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.caption("Elige una actividad programada.")
+            puede = registro_sel is not None and prog_sel is not None
+            if st.button(
+                "Vincular actividad",
+                key=f"vinc_ok_{especialidad}_{mes_clave}_{sel_bit}_{sel_prog}",
+                type="primary",
+                use_container_width=True,
+                disabled=not puede,
+            ):
+                item = {
+                    **prog_sel,
+                    "bitacora": registro_sel,
+                    "resumen": _resumen_bitacora_conciliacion(registro_sel),
+                }
+                error = _confirmar_enlace_conciliacion(item, mes_clave, manual=True)
+                _avisar_verificacion(
+                    mes_clave,
+                    "aviso" if error else "ok",
+                    error
+                    or (
+                        f"{prog_sel.get('equipo') or 'Actividad'}: vínculo manual guardado. "
+                        "Queda en Realizados de SEGUIMIENTO."
+                    ),
+                )
+                if not error:
+                    st.session_state[clave_bit] = ""
+                    st.session_state[clave_prog] = ""
+                st.rerun()
+
+    # Lista de vínculos del mes/especialidad para deshacer.
+    confirmados = _leer_conciliacion_programados()
+    vinculados = []
+    for clave, guardado in confirmados.items():
+        if not isinstance(guardado, dict) or guardado.get("estatus") != "Realizado":
+            continue
+        mes_guardado = str(guardado.get("mes_clave") or "").strip()
+        if mes_guardado and mes_guardado != mes_clave:
+            continue
+        esp = str(guardado.get("especialidad") or "").strip() or _especialidad_conciliacion(guardado)
+        if esp != especialidad:
+            continue
+        vinculados.append((clave, guardado))
+    with st.expander(f"Vínculos de {titulo} en este mes ({len(vinculados)})", expanded=False):
+        if not vinculados:
+            st.caption("Todavía no hay vínculos confirmados para deshacer en esta especialidad.")
+        else:
+            for clave, guardado in vinculados:
+                marca = "manual" if guardado.get("vinculo_manual") else "auto"
+                st.markdown(
+                    f'<div class="vinc-item"><b>{html.escape(str(guardado.get("equipo") or guardado.get("codigo") or clave))}</b><br>'
+                    f'{html.escape(str(guardado.get("actividad") or guardado.get("tipo") or "—"))}<br>'
+                    f'<span class="meta">{html.escape(str(guardado.get("resumen") or "—"))} · {marca}</span></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "Desvincular",
+                    key=f"vinc_undo_{especialidad}_{mes_clave}_{clave}",
+                    use_container_width=True,
+                ):
+                    error = _desvincular_enlace_conciliacion(
+                        {"id": clave, "bitacora_id": guardado.get("bitacora_id"), **guardado},
+                        mes_clave,
+                    )
+                    _avisar_verificacion(
+                        mes_clave,
+                        "aviso" if error else "ok",
+                        error or "Vínculo deshecho. La actividad vuelve a Por realizar.",
+                    )
+                    st.rerun()
 
 
 def _otras_posibles_verificacion(item: dict) -> str:
@@ -30119,6 +30573,7 @@ def render_tarjeta_seguimiento(
                     st.session_state[estado_clave] = clave
                     if limpiar_verificacion:
                         st.session_state.entrada_verificacion = None
+                        st.session_state.entrada_vinculacion = None
                     st.rerun()
 
 
@@ -30186,6 +30641,10 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
     if seguimiento in especialidades:
         render_detalle_seguimiento(mes_clave, jornada.year, jornada.month, seguimiento)
         return
+    vinculacion = st.session_state.get("entrada_vinculacion")
+    if vinculacion in especialidades:
+        render_vinculacion_manual(mes_clave, jornada.year, jornada.month, vinculacion)
+        return
     st.caption(
         f"Mes seleccionado: {etiqueta_mes(mes_clave)}. "
         "Cada programa se guarda por separado. En eléctricos e instrumentos, cada instalación conserva el suyo."
@@ -30241,6 +30700,7 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
             st.markdown('<p class="entrada-tarjeta-titulo">VERIFICACIÓN</p>', unsafe_allow_html=True)
             st.caption("Coincidencias del Historial con la bitácora, por especialidad.")
             render_tarjeta_verificacion(mes_clave, jornada.year, jornada.month, cruce, avisos)
+    render_tarjeta_vinculacion_manual(mes_clave)
 
 
 def render_edicion_captura_admin(jornada: date) -> None:
