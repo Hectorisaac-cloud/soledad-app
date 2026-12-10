@@ -32139,7 +32139,7 @@ def _acumular_insumos_reporte(destino: dict[str, tuple[str, float]], insumos: li
 
 
 def _texto_lista_insumos_reporte(insumos: list[tuple[str, float]] | dict[str, tuple[str, float]]) -> str:
-    """Lista legible de materiales con cantidad/unidad, sin duplicados."""
+    """Lista vertical de materiales (un renglón por ítem, unidos con \\n)."""
     if isinstance(insumos, dict):
         pares = list(insumos.values())
     else:
@@ -32152,6 +32152,7 @@ def _texto_lista_insumos_reporte(insumos: list[tuple[str, float]] | dict[str, tu
             lineas.append(f"• {etiqueta}: {_texto_cantidad_refaccion(etiqueta, float(cantidad))}")
         else:
             lineas.append(f"• {etiqueta}")
+    # Un elemento por renglón; no concatenar en una sola línea horizontal.
     return "\n".join(lineas)
 
 
@@ -32248,6 +32249,8 @@ def _tabla_reporte_ejecutivo(filas: list[dict]) -> pd.DataFrame:
             texto_cantidad = ""
         else:
             texto_cantidad = _texto_cantidad_refaccion(str(fila.get("insumo") or ""), float(cantidad))
+        # Conserva "\n" literales para lista vertical en UI/Excel/PDF.
+        texto_insumo = str(fila.get("insumo") or "").replace("\r\n", "\n").replace("\r", "\n")
         registros.append(
             {
                 "N° de OT": fila.get("ot") or "",
@@ -32255,11 +32258,60 @@ def _tabla_reporte_ejecutivo(filas: list[dict]) -> pd.DataFrame:
                 "Ubicación/Pozo": fila.get("ubicacion") or "",
                 "Cuadrilla/Personal asignado": fila.get("cuadrilla") or "",
                 "Descripción de la actividad": fila.get("descripcion") or "",
-                "Insumo/Refacción": fila.get("insumo") or "",
+                "Insumo/Refacción": texto_insumo,
                 "Cantidad": texto_cantidad,
             }
         )
     return pd.DataFrame(registros, columns=columnas)
+
+
+def _html_tabla_reporte_ejecutivo(tabla: pd.DataFrame) -> str:
+    """Tabla HTML que respeta saltos de línea en Insumo/Refacción (st.dataframe los aplana)."""
+    columnas = list(tabla.columns)
+    estilos = """
+    <style>
+      .ejec-ops-wrap { overflow-x: auto; margin: 0.35rem 0 0.85rem; }
+      .ejec-ops-tabla {
+        width: 100%; border-collapse: collapse; table-layout: auto;
+        font-size: 0.86rem; color: #e2e8f0; background: #0f172a;
+      }
+      .ejec-ops-tabla th {
+        background: #1e293b; color: #f8fafc; font-weight: 700;
+        border: 1px solid #334155; padding: 0.55rem 0.6rem; text-align: center;
+        white-space: nowrap;
+      }
+      .ejec-ops-tabla td {
+        border: 1px solid #334155; padding: 0.55rem 0.65rem;
+        vertical-align: top; text-align: center;
+      }
+      .ejec-ops-tabla tr:nth-child(even) td { background: #111827; }
+      .ejec-ops-tabla td.ejec-ops-insumo {
+        text-align: left; white-space: pre-line; line-height: 1.35;
+        min-width: 14rem; max-width: 28rem; word-break: break-word;
+      }
+      .ejec-ops-tabla td.ejec-ops-desc {
+        text-align: left; min-width: 11rem; max-width: 22rem;
+      }
+    </style>
+    """
+    cabeza = "".join(f"<th>{html.escape(str(col))}</th>" for col in columnas)
+    filas_html = []
+    for _, fila in tabla.iterrows():
+        celdas = []
+        for col in columnas:
+            valor = "" if pd.isna(fila[col]) else str(fila[col])
+            clase = ""
+            if col == "Insumo/Refacción":
+                clase = ' class="ejec-ops-insumo"'
+            elif col == "Descripción de la actividad":
+                clase = ' class="ejec-ops-desc"'
+            celdas.append(f"<td{clase}>{html.escape(valor)}</td>")
+        filas_html.append(f"<tr>{''.join(celdas)}</tr>")
+    return (
+        f"{estilos}<div class='ejec-ops-wrap'><table class='ejec-ops-tabla'>"
+        f"<thead><tr>{cabeza}</tr></thead>"
+        f"<tbody>{''.join(filas_html)}</tbody></table></div>"
+    )
 
 
 def render_reportes_ejecutivos() -> None:
@@ -32305,7 +32357,8 @@ def render_reportes_ejecutivos() -> None:
     if tabla.empty:
         st.info("No hay registros de bitácora para ese periodo y criterio.")
     else:
-        st.dataframe(tabla, use_container_width=True, hide_index=True)
+        # HTML con pre-line: st.dataframe aplana los "\n" en una sola línea.
+        st.markdown(_html_tabla_reporte_ejecutivo(tabla), unsafe_allow_html=True)
     try:
         excel = reporte_ejecutivo.generar_excel_reporte_ejecutivo(filas, criterio, periodo)
         pdf = reporte_ejecutivo.generar_pdf_reporte_ejecutivo(filas, criterio, periodo)

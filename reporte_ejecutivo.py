@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.worksheet.worksheet import Worksheet
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
@@ -71,8 +71,9 @@ def _borde_formal() -> Border:
 
 def _escribir_fila(ws: Worksheet, renglon: int, fila: dict, borde: Border) -> None:
     fuente = Font(name="Aptos Narrow", size=11, color="1F2937")
-    alineacion = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    texto_insumo = _texto(fila.get("insumo"))
+    alineacion = Alignment(horizontal="center", vertical="top", wrap_text=True)
+    alineacion_lista = Alignment(horizontal="left", vertical="top", wrap_text=True)
+    texto_insumo = _texto(fila.get("insumo")).replace("\r\n", "\n").replace("\r", "\n")
     valores = (
         _texto(fila.get("ot")),
         fila.get("fecha") if isinstance(fila.get("fecha"), date) else _texto(fila.get("fecha")),
@@ -86,14 +87,17 @@ def _escribir_fila(ws: Worksheet, renglon: int, fila: dict, borde: Border) -> No
         celda = ws[f"{columna}{renglon}"]
         celda.value = valor if valor is not None else None
         celda.font = fuente
-        celda.alignment = alineacion
+        # Lista vertical de insumos: izquierda + wrap para no recortar a la derecha.
+        celda.alignment = alineacion_lista if columna in {"G", "H"} else alineacion
         celda.border = borde
         if columna == "D" and isinstance(valor, date):
             celda.number_format = "DD/MM/YYYY"
         if columna == "I" and isinstance(valor, (int, float)):
             celda.number_format = "0" if isinstance(valor, int) else "0.00"
     lineas_insumo = max(1, texto_insumo.count("\n") + 1) if texto_insumo else 1
-    ws.row_dimensions[renglon].height = max(30, min(140, 12 * lineas_insumo + 16))
+    lineas_desc = max(1, _texto(fila.get("descripcion")).count("\n") + 1)
+    lineas = max(lineas_insumo, lineas_desc)
+    ws.row_dimensions[renglon].height = max(32, min(320, 15 * lineas + 18))
 
 
 def _hoja_destino(libro):
@@ -136,6 +140,10 @@ def generar_excel_reporte_ejecutivo(filas: list[dict], criterio: str, periodo: s
         encabezado.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         encabezado.border = borde
     hoja.row_dimensions[FILA_ENCABEZADO].height = 32
+    # Anchos suficientes para lista vertical de insumos sin cortar a la derecha.
+    anchos = {"C": 14, "D": 11, "E": 16, "F": 20, "G": 28, "H": 42, "I": 10}
+    for columna, ancho in anchos.items():
+        hoja.column_dimensions[columna].width = ancho
     for indice, fila in enumerate(filas):
         _escribir_fila(hoja, FILA_DATOS + indice, fila, borde)
     ultima = FILA_DATOS + len(filas) - 1 if filas else FILA_DATOS
@@ -206,8 +214,17 @@ def generar_pdf_reporte_ejecutivo(filas: list[dict], criterio: str, periodo: str
         alignment=TA_CENTER,
         textColor=colors.HexColor("#1F2937"),
     )
+    cuerpo_lista = ParagraphStyle(
+        "cuerpo_ejecutivo_lista",
+        fontName="Helvetica",
+        fontSize=8,
+        leading=11,
+        alignment=TA_LEFT,
+        textColor=colors.HexColor("#1F2937"),
+    )
+
     def _celda_pdf(texto, estilo=cuerpo):
-        seguro = escape(_texto(texto)).replace("\n", "<br/>")
+        seguro = escape(_texto(texto).replace("\r\n", "\n").replace("\r", "\n")).replace("\n", "<br/>")
         return Paragraph(seguro, estilo)
 
     tabla_datos = [[Paragraph(escape(texto), cabeza) for texto in ENCABEZADOS]]
@@ -221,22 +238,23 @@ def generar_pdf_reporte_ejecutivo(filas: list[dict], criterio: str, periodo: str
                 _celda_pdf(fila.get("fecha")),
                 _celda_pdf(sitios_operativos.texto_ubicacion_final(fila.get("ubicacion"))),
                 _celda_pdf(fila.get("cuadrilla")),
-                _celda_pdf(sitios_operativos.quitar_ninguno(fila.get("descripcion"))),
-                _celda_pdf(fila.get("insumo")),
+                _celda_pdf(sitios_operativos.quitar_ninguno(fila.get("descripcion")), cuerpo_lista),
+                _celda_pdf(fila.get("insumo"), cuerpo_lista),
                 Paragraph("" if cantidad is None else escape(str(cantidad)), cuerpo),
             ]
         )
     tabla = Table(
         tabla_datos,
-        colWidths=[52, 68, 88, 110, 190, 140, 50],
+        colWidths=[48, 58, 78, 100, 165, 185, 42],
         repeatRows=1,
     )
     estilo = [
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F2937")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#1F2937")),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("ALIGN", (4, 1), (5, -1), "LEFT"),
         ("LEFTPADDING", (0, 0), (-1, -1), 3),
         ("RIGHTPADDING", (0, 0), (-1, -1), 3),
         ("TOPPADDING", (0, 0), (-1, -1), 4),
