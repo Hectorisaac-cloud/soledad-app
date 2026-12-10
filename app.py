@@ -30201,26 +30201,28 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
             if not registros:
                 st.info("No hay actividades de bitácora para ese periodo y cuadrillas.")
             else:
-                for registro in registros:
-                    ident = str(registro.get("id") or "")
-                    vinculada = ident in ids_vinculados
-                    st.markdown(
-                        _html_tarjeta_registro_vinculacion(
-                            registro,
-                            vinculada=vinculada,
-                            seleccionada=ident == sel_bit,
-                        ),
-                        unsafe_allow_html=True,
-                    )
-                    etiqueta = "Seleccionada" if ident == sel_bit else "Seleccionar"
-                    if st.button(
-                        etiqueta,
-                        key=f"vinc_bit_{especialidad}_{mes_clave}_{ident}",
-                        use_container_width=True,
-                        type="primary" if ident == sel_bit else "secondary",
-                    ):
-                        st.session_state[clave_bit] = ident
-                        st.rerun()
+                # Scroll interno: evita alargar toda la página (como seg-lista en SEGUIMIENTO).
+                with st.container(height=520):
+                    for registro in registros:
+                        ident = str(registro.get("id") or "")
+                        vinculada = ident in ids_vinculados
+                        st.markdown(
+                            _html_tarjeta_registro_vinculacion(
+                                registro,
+                                vinculada=vinculada,
+                                seleccionada=ident == sel_bit,
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                        etiqueta = "Seleccionada" if ident == sel_bit else "Seleccionar"
+                        if st.button(
+                            etiqueta,
+                            key=f"vinc_bit_{especialidad}_{mes_clave}_{ident}",
+                            use_container_width=True,
+                            type="primary" if ident == sel_bit else "secondary",
+                        ):
+                            st.session_state[clave_bit] = ident
+                            st.rerun()
     with col_prog:
         with st.container(border=True):
             st.markdown(
@@ -30235,26 +30237,27 @@ def render_vinculacion_manual(mes_clave: str, anio: int, mes: int, especialidad:
                 for item in programadas:
                     clave_par = _clave_pareja_programada_vinculacion(item)
                     pares[clave_par] = pares.get(clave_par, 0) + 1
-                for item in programadas:
-                    ident = str(item.get("id") or "")
-                    similar = pares.get(_clave_pareja_programada_vinculacion(item), 0) > 1
-                    st.markdown(
-                        _html_tarjeta_programada_vinculacion(
-                            item,
-                            registro_sel,
-                            similar=similar,
-                        ),
-                        unsafe_allow_html=True,
-                    )
-                    etiqueta = "Seleccionada" if ident == sel_prog else "Seleccionar"
-                    if st.button(
-                        etiqueta,
-                        key=f"vinc_prog_{especialidad}_{mes_clave}_{ident}",
-                        use_container_width=True,
-                        type="primary" if ident == sel_prog else "secondary",
-                    ):
-                        st.session_state[clave_prog] = ident
-                        st.rerun()
+                with st.container(height=520):
+                    for item in programadas:
+                        ident = str(item.get("id") or "")
+                        similar = pares.get(_clave_pareja_programada_vinculacion(item), 0) > 1
+                        st.markdown(
+                            _html_tarjeta_programada_vinculacion(
+                                item,
+                                registro_sel,
+                                similar=similar,
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                        etiqueta = "Seleccionada" if ident == sel_prog else "Seleccionar"
+                        if st.button(
+                            etiqueta,
+                            key=f"vinc_prog_{especialidad}_{mes_clave}_{ident}",
+                            use_container_width=True,
+                            type="primary" if ident == sel_prog else "secondary",
+                        ):
+                            st.session_state[clave_prog] = ident
+                            st.rerun()
     with col_acc:
         with st.container(border=True):
             st.markdown(
