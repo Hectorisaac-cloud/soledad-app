@@ -775,5 +775,26 @@
     "slot": "ubm_sur",
     "nro": "954",
     "confirmado": "2026-12-10T03:12:47"
+  },
+  "8e8f86ab6fd99f17": {
+    "estatus": "Realizado",
+    "firma": "ubm_sur|S-579 (Motor)|Arrow A54|2026-12-10|Limpiza radiador, patín, diafrag, reemplazo de aceite, filtro aceite y bujia, engrase TF.|Bimestral|955",
+    "bitacora_id": "20261208-CBE5499C",
+    "ot": "OT 7",
+    "fecha_ejecucion": "2026-12-08",
+    "codigo": "S-579 (Motor)",
+    "codigo_homologado": "PS579",
+    "canon": "PS579",
+    "equipo": "Arrow A54",
+    "actividad": "Limpiza radiador, patín, diafrag, reemplazo de aceite, filtro aceite y bujia, engrase TF.",
+    "tipo": "Bimestral",
+    "fecha_programada": "2026-12-10",
+    "resumen": "08/12/2026 · OT 7 · PS579 · MANTENIMIENTO BIMESTRAL A UBM · Mecánico 4",
+    "delta_dias": 2,
+    "mes_clave": "2026-12",
+    "especialidad": "ubm",
+    "slot": "ubm_sur",
+    "nro": "955",
+    "confirmado": "2026-12-10T03:12:55"
   }
 }
