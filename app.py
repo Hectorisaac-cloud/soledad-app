@@ -30085,6 +30085,14 @@ _SLOT_ZONA_ELECTRICOS = {
     "norte": "electricos__zona_norte",
     "sur": "electricos__zona_sur",
 }
+_BLOQUES_INFRAESTRUCTURA_ENTRADA = {
+    "NTE Infraestructura Norte": "infraestructura__norte",
+    "SUR Infraestructura Sur": "infraestructura__sur",
+}
+_ORIGENES_INFRAESTRUCTURA_ENTRADA = (
+    "NTE Infraestructura Norte",
+    "SUR Infraestructura Sur",
+)
 _EXTENSIONES_ENTRADA = (".xlsx", ".xls", ".xlsm", ".csv")
 _EXTENSIONES_ENTRADA_OTRO = _EXTENSIONES_ENTRADA + (".pdf",)
 _TOPE_ACTIVIDADES_ENTRADA = 20000
@@ -30106,6 +30114,64 @@ def _slug_ubicacion_entrada(ubicacion: str) -> str:
 
 def _slot_ubicacion_entrada(especialidad: str, ubicacion: str) -> str:
     return f"{especialidad}__{_slug_ubicacion_entrada(ubicacion)}"
+
+
+def _slot_infraestructura_entrada(bloque: str) -> str:
+    return _BLOQUES_INFRAESTRUCTURA_ENTRADA.get(str(bloque or "").strip(), "")
+
+
+def _es_slot_infraestructura(slot: str) -> bool:
+    return str(slot or "") in _BLOQUES_INFRAESTRUCTURA_ENTRADA.values()
+
+
+def _fila_ajena_infraestructura(slot: str, zona_fila: str) -> bool:
+    actual = _sin_acentos(str(zona_fila or "")).casefold()
+    if not actual:
+        return False
+    if slot == "infraestructura__norte":
+        return "sur" in actual and "norte" not in actual and "nte" not in actual
+    if slot == "infraestructura__sur":
+        return ("norte" in actual or re.search(r"\bnte\b", actual) is not None) and "sur" not in actual
+    return False
+
+
+def _especialidad_infraestructura_fila(fila: dict) -> str:
+    programa = str(fila.get("programa") or fila.get("hoja") or "")
+    por_nombre = especialidad_programa(programa)
+    if por_nombre == "Eléctrico":
+        return "electricos"
+    if por_nombre == "Instrumentación":
+        return "instrumentos"
+    if por_nombre == "UBM":
+        return "ubm"
+    especialidad = _sin_acentos(str(fila.get("especialidad") or "")).casefold()
+    if especialidad.startswith("elect"):
+        return "electricos"
+    if especialidad.startswith("instrument"):
+        return "instrumentos"
+    if especialidad == "ubm" or "mecan" in especialidad:
+        return "ubm"
+    texto = " ".join(
+        str(fila.get(clave) or "")
+        for clave in (
+            "actividad",
+            "tipo",
+            "equipo",
+            "codigo",
+            "programa",
+            "hoja",
+            "TIPO DE MANTENIMIENTO",
+            "UBICACION",
+        )
+    )
+    plano = _sin_acentos(texto).casefold()
+    if "instrument" in plano:
+        return "instrumentos"
+    if any(token in plano for token in ("electric", "tablero", "tierra fisica", "cable", "apartarray", "transformador")):
+        return "electricos"
+    if any(token in plano for token in ("ubm", "motor", "bombeo", "mecan")):
+        return "ubm"
+    return "electricos"
 
 
 def _zona_electricos_entrada(ubicacion: str) -> str:
@@ -30397,6 +30463,8 @@ def _filas_de_la_tarjeta(filas: list[dict], slot: str, ubicacion: str = "") -> l
         if esperada and especialidad and especialidad not in {esperada, "General"}:
             continue
         zona_fila = str(fila.get("ZONA") or "").strip()
+        if _es_slot_infraestructura(slot) and _fila_ajena_infraestructura(slot, zona_fila):
+            continue
         if zona and zona_fila:
             if slot in _SLOT_ZONA_ELECTRICOS.values():
                 if _zona_fila_ajena_electricos(zona, zona_fila):
@@ -30415,7 +30483,11 @@ def _filas_de_la_tarjeta(filas: list[dict], slot: str, ubicacion: str = "") -> l
                 or copia.get("instalacion")
                 or ""
             ).strip()
-            if lugar and _zona_electricos_entrada(lugar) == "":
+            if (
+                lugar
+                and _zona_electricos_entrada(lugar) == ""
+                and lugar not in _BLOQUES_INFRAESTRUCTURA_ENTRADA
+            ):
                 copia["equipo"] = lugar
         propias.append(copia)
         if len(propias) >= _TOPE_ACTIVIDADES_ENTRADA:
@@ -31000,6 +31072,39 @@ def _tarjeta_programa_electricos(
             st.info("No hay instalaciones registradas en INS Instalaciones y baterías.")
 
 
+def _tarjeta_programa_infraestructura(mes_clave: str, anio: int, mes: int) -> None:
+    with st.container(border=True):
+        st.markdown(
+            '<p class="entrada-tarjeta-titulo">INFRAESTRUCTURA</p>',
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "Programa de mantenimiento de las ubicaciones de infraestructura del catálogo de campo."
+        )
+        opciones = list(_BLOQUES_INFRAESTRUCTURA_ENTRADA)
+        clave_sel = f"entrada_infraestructura_{mes_clave}"
+        if st.session_state.get(clave_sel) not in opciones:
+            st.session_state[clave_sel] = opciones[0]
+        bloque = st.selectbox(
+            "Selecciona la ubicación de infraestructura",
+            opciones,
+            key=clave_sel,
+        )
+        _panel_carga_entrada(
+            _slot_infraestructura_entrada(bloque),
+            bloque,
+            mes_clave,
+            anio,
+            mes,
+            ubicacion=bloque,
+        )
+        partes = []
+        for nombre, slot in _BLOQUES_INFRAESTRUCTURA_ENTRADA.items():
+            archivos = _archivos_slot_entrada(mes_clave, slot)
+            partes.append(f"{nombre}: {'Cargado' if archivos else 'Pendiente'}")
+        st.caption(" · ".join(partes))
+
+
 def _tarjeta_programa_por_instalacion(
     titulo: str,
     detalle: str,
@@ -31086,6 +31191,10 @@ def _etiqueta_origen_conciliacion(slot: str, ubicacion: str) -> str:
         return "Eléctricos Norte"
     if str(slot or "") == "electricos__zona_sur":
         return "Eléctricos Sur"
+    if str(slot or "") == "infraestructura__norte":
+        return "NTE Infraestructura Norte"
+    if str(slot or "") == "infraestructura__sur":
+        return "SUR Infraestructura Sur"
     nombres = {
         "ubm_norte": "UBM Norte",
         "ubm_sur": "UBM Sur",
@@ -31317,6 +31426,8 @@ def _normalizar_actividad_conciliacion(
         "nro": nro,
         "fecha": cuando.isoformat(),
     }
+    if _es_slot_infraestructura(slot):
+        item["especialidad"] = _especialidad_infraestructura_fila({**fila, **item})
     item["id"] = _clave_actividad_conciliacion(item)
     return item
 
@@ -31891,11 +32002,17 @@ _ESPECIALIDADES_VERIFICACION = (
 
 
 def _especialidad_conciliacion(item: dict) -> str:
-    base = _base_slot_entrada(str(item.get("slot") or ""))
+    slot = str(item.get("slot") or "")
+    base = _base_slot_entrada(slot)
     if base in {"ubm", "ubm_norte", "ubm_sur"}:
         return "ubm"
     if base in {"electricos", "instrumentos"}:
         return base
+    if _es_slot_infraestructura(slot) or base == "infraestructura":
+        guardada = str(item.get("especialidad") or "").strip()
+        if guardada in {"electricos", "instrumentos", "ubm"}:
+            return guardada
+        return _especialidad_infraestructura_fila(item)
     origen = _sin_acentos(str(item.get("origen") or "")).casefold()
     if origen.startswith("ubm"):
         return "ubm"
@@ -32533,7 +32650,7 @@ def _fila_revision_verificacion(item: dict, mes_clave: str) -> None:
                     unsafe_allow_html=True,
                 )
                 origen_prog = str(item.get("origen") or "").strip()
-                if origen_prog in {"Eléctricos Norte", "Eléctricos Sur"}:
+                if origen_prog in {"Eléctricos Norte", "Eléctricos Sur", *_ORIGENES_INFRAESTRUCTURA_ENTRADA}:
                     st.markdown(_html_dato_verificacion("Origen", origen_prog), unsafe_allow_html=True)
                 st.markdown(
                     _html_dato_verificacion("Diferencia de días", _texto_delta_conciliacion(item.get("delta"))),
@@ -32705,7 +32822,7 @@ def _html_fila_seguimiento(item: dict, realizado: bool) -> str:
         )
     origen = str(item.get("origen") or "").strip()
     linea_origen = ""
-    if origen in {"Eléctricos Norte", "Eléctricos Sur"}:
+    if origen in {"Eléctricos Norte", "Eléctricos Sur", *_ORIGENES_INFRAESTRUCTURA_ENTRADA}:
         linea_origen = (
             '<p class="seg-meta"><b>Origen</b><br>'
             f"{html.escape(origen)}</p>"
@@ -32885,7 +33002,8 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
     st.caption(
         f"Mes seleccionado: {etiqueta_mes(mes_clave)}. "
         "Cada programa se guarda por separado. En eléctricos, cada zona e instalación conserva el suyo. "
-        "En instrumentos, cada instalación conserva el suyo."
+        "En instrumentos, cada instalación conserva el suyo. "
+        "NTE Infraestructura Norte y SUR Infraestructura Sur conservan su propio archivo."
     )
     arriba = st.columns(3)
     abajo = st.columns(2)
@@ -32926,6 +33044,7 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
                     jornada.year,
                     jornada.month,
                 )
+    _tarjeta_programa_infraestructura(mes_clave, jornada.year, jornada.month)
     cruce, avisos = _cruce_verificacion(mes_clave, jornada.year, jornada.month)
     with abajo[0]:
         render_tarjeta_seguimiento(cruce, mes_clave)
