@@ -3311,11 +3311,37 @@ def clave_ubicacion_normalizada(nombre: str) -> str:
 
 
 def nombre_canonico_ubicacion(nombre: str) -> str:
-    """Nombre de pozo sin guiones. Vacío si el texto no es un código de pozo."""
+    """Nombre de pozo en mayúsculas y sin guion (PSN-88 -> PSN88). Vacío si no es código de pozo."""
     plana = clave_pozo_plana(nombre)
-    if not plana or not _RE_CODIGO_POZO_FORMATO.fullmatch(plana):
+    hallado = _RE_CODIGO_POZO_FORMATO.fullmatch(plana) if plana else None
+    if not hallado:
         return ""
-    return clave_ubicacion_normalizada(nombre)
+    return f"{hallado.group(1)}{hallado.group(2)}{hallado.group(3)}"
+
+
+_PLACEHOLDERS_EQUIPO = {
+    "",
+    "—",
+    "-",
+    "nan",
+    "none",
+    "ninguno",
+    "n/a",
+    "na",
+    "sin mci",
+    "sin ub",
+    "sin ubm",
+    "sin equipo",
+}
+
+
+def _valor_equipo_real(valor) -> str:
+    """Devuelve el dato de equipo solo si es un valor real, no un vacío ni «Sin MCI»/«Sin UB»."""
+    texto = " ".join(str(valor or "").split())
+    clave = texto.casefold()
+    if clave in _PLACEHOLDERS_EQUIPO or clave.startswith("sin mci") or clave.startswith("sin ub"):
+        return ""
+    return texto
 
 
 def _variantes_nombre_ubicacion(nombre: str) -> list[str]:
@@ -3329,10 +3355,14 @@ def _variantes_nombre_ubicacion(nombre: str) -> list[str]:
         salida.append(canon)
         hallado = _RE_CODIGO_POZO_FORMATO.fullmatch(clave_pozo_plana(canon))
         if hallado:
-            prefijo = _PREFIJO_POZO_CORTO.get(hallado.group(1), hallado.group(1))
-            numero = f"{int(hallado.group(2))}{hallado.group(3)}"
+            prefijo = hallado.group(1)
+            numero = f"{hallado.group(2)}{hallado.group(3)}"
             salida.append(f"{prefijo}-{numero}")
             salida.append(f"{prefijo} {numero}")
+            largo = _PREFIJO_POZO_CORTO.get(prefijo, prefijo)
+            if largo != prefijo:
+                salida.append(f"{largo}{numero}")
+                salida.append(f"{largo}-{numero}")
             corto = {v: k for k, v in _PREFIJO_POZO_CORTO.items()}.get(prefijo)
             if corto:
                 salida.append(f"{corto}{numero}")
@@ -3610,6 +3640,13 @@ def normalizar_ubicaciones(datos) -> dict:
         fid = str(item.get("id") or clave_ubicacion(nombre)).strip()
         if fid in fichas:
             continue
+        clave_nueva = clave_ubicacion_normalizada(nombre or fid) if nombre_canonico_ubicacion(nombre or fid) else ""
+        if fid in base["fichas"] and clave_nueva and any(
+            nombre_canonico_ubicacion(str(existente.get("nombre") or existente.get("id") or ""))
+            and clave_ubicacion_normalizada(str(existente.get("nombre") or existente.get("id") or "")) == clave_nueva
+            for existente in fichas.values()
+        ):
+            continue
         zona_id = str(item.get("zona_id") or inferir_zona_id(nombre, zonas)).strip()
         zona = mapa_zonas(zonas).get(zona_id, mapa_zonas(zonas).get("otros", {}))
         aliases = [
@@ -3658,6 +3695,18 @@ def guardar_ubicaciones(datos: dict) -> None:
     _historial_campo_cache.clear()
 
 
+def _guardar_ubicaciones_unificadas(datos: dict) -> None:
+    """Guarda la unificación sin dar de alta fichas por defecto que no estaban en el catálogo."""
+    ids = set((datos.get("fichas") or {}).keys())
+    normalizado = normalizar_ubicaciones(datos)
+    normalizado["fichas"] = {
+        fid: ficha for fid, ficha in (normalizado.get("fichas") or {}).items() if fid in ids
+    }
+    escribir_json(UBICACIONES_FILE, normalizado)
+    _ubicaciones_cache.clear()
+    _historial_campo_cache.clear()
+
+
 def respaldar_ubicaciones_equipos() -> str:
     """Copia ubicaciones_equipos.json antes de fusionar o normalizar nombres."""
     if not os.path.isfile(UBICACIONES_FILE):
@@ -3676,22 +3725,52 @@ def respaldar_ubicaciones_equipos() -> str:
 
 def _clave_grupo_ubicacion(ficha: dict) -> str:
     for texto in (ficha.get("nombre"), ficha.get("id")):
+        if not nombre_canonico_ubicacion(str(texto or "")):
+            continue
         clave = clave_ubicacion_normalizada(str(texto or ""))
         if clave:
             return clave
-    return str(ficha.get("id") or "")
+    return "#" + str(ficha.get("id") or ficha.get("nombre") or "")
 
 
 def _puntaje_ficha_fusion(ficha: dict) -> tuple:
     nombre = str(ficha.get("nombre") or "")
     canon = nombre_canonico_ubicacion(nombre)
     return (
-        1 if str(ficha.get("equipo_mci") or "").strip() else 0,
-        1 if str(ficha.get("equipo_ub") or "").strip() else 0,
+        1 if _valor_equipo_real(ficha.get("equipo_mci")) else 0,
+        1 if _valor_equipo_real(ficha.get("equipo_ub")) else 0,
         1 if canon and nombre == canon else 0,
+        1 if "-" not in nombre else 0,
         1 if str(ficha.get("notas") or "").strip() else 0,
         str(ficha.get("actualizado") or ""),
     )
+
+
+def _nombre_destino_fusion(fichas: list[dict]) -> str:
+    """Nombre canónico sin guion. Si el grupo mezcla PB/PPB o PG/PGA, conserva el prefijo largo."""
+    candidatos = []
+    for ficha in fichas:
+        for texto in (ficha.get("nombre"), ficha.get("id")):
+            canon = nombre_canonico_ubicacion(str(texto or ""))
+            if canon:
+                candidatos.append((ficha, canon, str(texto or "")))
+    if not candidatos:
+        return ""
+    largos = [item for item in candidatos if item[1].startswith(("PPB", "PGA"))]
+    pool = list(largos or candidatos)
+
+    def puntaje(item: tuple) -> tuple:
+        ficha, canon, origen = item
+        return (
+            1 if _valor_equipo_real(ficha.get("equipo_mci")) else 0,
+            1 if _valor_equipo_real(ficha.get("equipo_ub")) else 0,
+            1 if "-" not in origen and " " not in origen.strip() else 0,
+            1 if origen.strip().upper().replace(" ", "") == canon else 0,
+            canon,
+        )
+
+    pool.sort(key=puntaje, reverse=True)
+    return pool[0][1]
 
 
 def _agregar_alias_ficha(aliases: list[str], valor) -> None:
@@ -3705,12 +3784,26 @@ def _agregar_alias_ficha(aliases: list[str], valor) -> None:
 
 def _fusionar_campos_ficha(base: dict, otra: dict) -> dict:
     salida = dict(base)
-    for campo in ("equipo_mci", "equipo_ub", "estatus", "zona_id", "prefijo", "sector"):
+    for campo in ("equipo_mci", "equipo_ub"):
+        actual = _valor_equipo_real(salida.get(campo))
+        nuevo = _valor_equipo_real(otra.get(campo))
+        if not actual and nuevo:
+            salida[campo] = nuevo
+        elif actual and nuevo and actual != nuevo:
+            salida[campo] = actual
+            nota = str(salida.get("notas") or "").strip()
+            extra = f"{campo} de «{otra.get('nombre') or otra.get('id')}»: {nuevo}"
+            salida["notas"] = f"{nota} | {extra}".strip(" |")
+        elif actual:
+            salida[campo] = actual
+        else:
+            salida[campo] = ""
+    for campo in ("estatus", "zona_id", "prefijo", "sector"):
         actual = str(salida.get(campo) or "").strip()
         nuevo = str(otra.get(campo) or "").strip()
         if not actual and nuevo:
             salida[campo] = otra.get(campo)
-        elif actual and nuevo and actual != nuevo and campo in {"equipo_mci", "equipo_ub", "estatus"}:
+        elif actual and nuevo and actual != nuevo and campo == "estatus":
             nota = str(salida.get("notas") or "").strip()
             extra = f"{campo} de «{otra.get('nombre') or otra.get('id')}»: {nuevo}"
             salida["notas"] = f"{nota} | {extra}".strip(" |")
@@ -3747,7 +3840,7 @@ def previsualizar_duplicados_ubicacion(datos: dict | None = None) -> dict:
         if len(fichas) < 2:
             continue
         ordenadas = sorted(fichas, key=_puntaje_ficha_fusion, reverse=True)
-        canon = nombre_canonico_ubicacion(str(ordenadas[0].get("nombre") or clave)) or clave
+        canon = _nombre_destino_fusion(ordenadas) or nombre_canonico_ubicacion(str(ordenadas[0].get("nombre") or clave)) or clave
         pares.append(
             {
                 "clave": clave,
@@ -3766,7 +3859,7 @@ def previsualizar_duplicados_ubicacion(datos: dict | None = None) -> dict:
         if str(ficha.get("id") or "") in duplicados_ids:
             continue
         canon = nombre_canonico_ubicacion(str(ficha.get("nombre") or ficha.get("id") or ""))
-        if canon and (str(ficha.get("nombre") or "") != canon or str(ficha.get("id") or "") != canon):
+        if canon and str(ficha.get("nombre") or "") != canon:
             renombres.append(
                 {
                     "id": str(ficha.get("id") or ""),
@@ -3822,11 +3915,34 @@ def _reapuntar_cambio_a_canonico(cambio: dict, mapa_ids: dict[str, tuple[str, st
             cambio[campo_nombre] = destino[1]
 
 
-def fusionar_ubicaciones_duplicadas() -> dict:
-    """Respalda el JSON y unifica duplicados de formato hacia el nombre canónico."""
-    datos = cargar_ubicaciones()
+def _cargar_ubicaciones_archivo() -> dict:
+    """Lee el catálogo guardado sin incorporar fichas por defecto ausentes del archivo."""
+    if not os.path.exists(UBICACIONES_FILE):
+        return ubicaciones_default()
+    crudo = leer_json(UBICACIONES_FILE, {})
+    if not isinstance(crudo, dict):
+        return ubicaciones_default()
+    ids = set()
+    origen = crudo.get("fichas") or {}
+    if isinstance(origen, dict):
+        ids = {str(fid) for fid in origen}
+    elif isinstance(origen, list):
+        ids = {str(item.get("id") or "") for item in origen if isinstance(item, dict)}
+    normalizado = normalizar_ubicaciones(crudo)
+    if ids:
+        normalizado["fichas"] = {
+            fid: ficha
+            for fid, ficha in (normalizado.get("fichas") or {}).items()
+            if fid in ids or str(ficha.get("id") or "") in ids
+        }
+    return normalizado
+
+
+def fusionar_ubicaciones_duplicadas(datos: dict | None = None) -> dict:
+    """Respalda el JSON y unifica duplicados de formato hacia el nombre canónico sin guion."""
+    datos = datos if isinstance(datos, dict) else _cargar_ubicaciones_archivo()
     vista = previsualizar_duplicados_ubicacion(datos)
-    if not vista["pares"] and not vista["renombres"] and not vista["variantes"]:
+    if not vista["pares"] and not vista["renombres"]:
         return {"ok": True, "fusionados": 0, "renombrados": 0, "respaldo": "", "mensaje": "No hay duplicados ni nombres por normalizar."}
     respaldo = respaldar_ubicaciones_equipos()
     fichas = datos.get("fichas") or {}
@@ -3846,15 +3962,29 @@ def fusionar_ubicaciones_duplicadas() -> dict:
         presentes = [fichas[fid] for fid in ids if fid in fichas]
         if not presentes:
             continue
+        if not any(nombre_canonico_ubicacion(str(f.get("nombre") or f.get("id") or "")) for f in presentes):
+            for fid in ids:
+                if fid in fichas and fid not in nuevas:
+                    nuevas[fid] = fichas[fid]
+                    usados.add(fid)
+            continue
         presentes.sort(key=_puntaje_ficha_fusion, reverse=True)
         base = dict(presentes[0])
         for otra in presentes[1:]:
             base = _fusionar_campos_ficha(base, otra)
             fusionados += 1
-        canon = nombre_canonico_ubicacion(str(base.get("nombre") or base.get("id") or ""))
+        for campo in ("equipo_mci", "equipo_ub"):
+            real = _valor_equipo_real(base.get(campo))
+            if not real:
+                for otra in presentes:
+                    real = _valor_equipo_real(otra.get(campo))
+                    if real:
+                        break
+            base[campo] = real
+        canon = _nombre_destino_fusion(presentes) or nombre_canonico_ubicacion(str(base.get("nombre") or base.get("id") or ""))
         destino_id = canon or str(base.get("id") or "")
         destino_nombre = canon or str(base.get("nombre") or destino_id)
-        if canon and (str(base.get("nombre") or "") != canon or str(base.get("id") or "") != canon):
+        if canon and (str(base.get("nombre") or "") != canon or str(base.get("id") or "") != canon or len(presentes) > 1):
             renombrados += 1
         aliases = list(base.get("aliases") or [])
         for ficha in presentes:
@@ -3873,9 +4003,24 @@ def fusionar_ubicaciones_duplicadas() -> dict:
         for variante in vista.get("variantes") or []:
             if clave_ubicacion_normalizada(variante.get("bitacora")) == clave:
                 _agregar_alias_ficha(base["aliases"], variante.get("bitacora"))
+        base["aliases"] = [
+            alias
+            for alias in base["aliases"]
+            if str(alias).strip() and str(alias).strip() != destino_nombre
+        ]
         viejos = [(str(f.get("id") or ""), str(f.get("nombre") or "")) for f in presentes]
-        if destino_id in nuevas and destino_id not in ids:
-            destino_id = str(base.get("id") or destino_id)
+        ocupado = destino_id in nuevas and destino_id not in ids
+        if not ocupado and destino_id in fichas and destino_id not in ids:
+            ocupado = True
+        if ocupado:
+            otro = nuevas.get(destino_id) or fichas.get(destino_id)
+            if isinstance(otro, dict) and _clave_grupo_ubicacion(otro) == clave:
+                base = _fusionar_campos_ficha(base, otro)
+                base["nombre"] = destino_nombre
+            else:
+                destino_id = str(base.get("id") or destino_id)
+                if destino_id in nuevas or (destino_id in fichas and destino_id not in ids):
+                    destino_id = f"{destino_nombre}_{len(nuevas) + 1}"
         base["id"] = destino_id
         base["nombre"] = destino_nombre
         nuevas[destino_id] = base
@@ -3884,10 +4029,11 @@ def fusionar_ubicaciones_duplicadas() -> dict:
             mapa_ids[old_id] = (destino_id, destino_nombre)
             if old_nombre:
                 mapa_ids[clave_ubicacion_normalizada(old_nombre)] = (destino_id, destino_nombre)
+                mapa_ids[old_nombre] = (destino_id, destino_nombre)
         mapa_ids[clave] = (destino_id, destino_nombre)
 
     for fid, ficha in fichas.items():
-        if fid not in usados:
+        if fid not in usados and fid not in nuevas:
             nuevas[fid] = ficha
 
     datos["fichas"] = nuevas
@@ -3902,7 +4048,7 @@ def fusionar_ubicaciones_duplicadas() -> dict:
     }
     if getattr(_indice_catalogo, "_cache", None):
         _indice_catalogo._cache = None
-    guardar_ubicaciones(datos)
+    _guardar_ubicaciones_unificadas(datos)
     try:
         persistencia.respaldar_cambios("Unificación de ubicaciones duplicadas")
     except Exception:
@@ -3914,6 +4060,47 @@ def fusionar_ubicaciones_duplicadas() -> dict:
         "respaldo": respaldo,
         "mensaje": "",
     }
+
+
+def _hay_pozos_por_estandarizar(datos: dict) -> bool:
+    vistos: dict[str, int] = {}
+    for ficha in (datos.get("fichas") or {}).values():
+        if not isinstance(ficha, dict):
+            continue
+        nombre = str(ficha.get("nombre") or "")
+        canon = nombre_canonico_ubicacion(nombre) or nombre_canonico_ubicacion(str(ficha.get("id") or ""))
+        if not canon:
+            continue
+        if nombre != canon:
+            return True
+        clave = _clave_grupo_ubicacion(ficha)
+        vistos[clave] = vistos.get(clave, 0) + 1
+        if vistos[clave] > 1:
+            return True
+    return False
+
+
+def asegurar_ubicaciones_sin_guion(datos: dict | None = None) -> dict:
+    """Estandariza pozos con guion hacia el nombre sin guion, con respaldo previo."""
+    base = _cargar_ubicaciones_archivo()
+    if isinstance(datos, dict):
+        defaults = set((ubicaciones_default().get("fichas") or {}).keys())
+        for fid, ficha in (datos.get("fichas") or {}).items():
+            if not isinstance(ficha, dict):
+                continue
+            if fid not in base["fichas"] and fid not in defaults:
+                base["fichas"][fid] = ficha
+    if not _hay_pozos_por_estandarizar(base):
+        if isinstance(datos, dict) and not _hay_pozos_por_estandarizar(datos):
+            return datos
+        return cargar_ubicaciones() if not isinstance(datos, dict) else datos
+    fusionar_ubicaciones_duplicadas(base)
+    limpio = cargar_ubicaciones()
+    if isinstance(datos, dict):
+        datos["fichas"] = limpio.get("fichas") or {}
+        datos["cambios_equipo"] = limpio.get("cambios_equipo") or []
+        return datos
+    return limpio
 
 
 def importar_pozos_bitacora(datos: dict | None = None) -> dict:
@@ -4017,8 +4204,8 @@ def catalogo_con_historial() -> dict:
     datos, cambios = sincronizar_catalogo_historial(datos)
     if cambios or len(datos["fichas"]) > n0:
         guardar_ubicaciones(datos)
-        return cargar_ubicaciones()
-    return datos
+        datos = cargar_ubicaciones()
+    return asegurar_ubicaciones_sin_guion(datos)
 
 
 def cargar_historial_campo() -> dict:
@@ -4543,6 +4730,25 @@ def titulo_zona_historial(zona_id: str, zona: dict | None = None) -> str:
     return f"{prefijo} {nombre}".strip()
 
 
+def _ficha_coincide_busqueda(ficha: dict, consulta: str) -> bool:
+    q = str(consulta or "").strip().casefold()
+    if not q:
+        return True
+    textos = [str(ficha.get("nombre") or ""), str(ficha.get("id") or "")]
+    textos.extend(str(alias or "") for alias in (ficha.get("aliases") or []))
+    for texto in textos:
+        if q in texto.casefold() or q in clave_ubicacion(texto).casefold():
+            return True
+    qn = clave_ubicacion_normalizada(consulta)
+    if not qn:
+        return False
+    for texto in textos:
+        normal = clave_ubicacion_normalizada(texto)
+        if normal and (qn == normal or qn in normal or normal in qn):
+            return True
+    return False
+
+
 def fichas_de_zona(datos: dict, zona_id: str) -> list[dict]:
     fichas = [f for f in datos["fichas"].values() if f.get("zona_id") == zona_id]
     return sorted(fichas, key=lambda f: orden_natural_pozo(f.get("nombre", "")))
@@ -4579,6 +4785,12 @@ def encontrar_ficha(datos: dict, nombre: str) -> dict | None:
         fid = clave_ubicacion(candidato)
         if fid in datos["fichas"]:
             return datos["fichas"][fid]
+        canon_id = nombre_canonico_ubicacion(candidato)
+        if canon_id and canon_id in datos["fichas"]:
+            return datos["fichas"][canon_id]
+        normal = clave_ubicacion_normalizada(candidato)
+        if normal and normal in indice:
+            return indice[normal]
         for clave in _variantes_clave_ubicacion(candidato):
             hallada = indice.get(clave)
             if hallada:
@@ -4765,7 +4977,7 @@ def _claves_pozo(*valores) -> set[str]:
 
 
 def cambios_de_pozo(datos: dict, ficha: dict) -> list[dict]:
-    nombres = _claves_pozo(ficha.get("nombre"), ficha.get("id"))
+    nombres = _claves_pozo(ficha.get("nombre"), ficha.get("id"), *(ficha.get("aliases") or []))
     historial = []
     for cambio in datos.get("cambios_equipo", []):
         ids = _claves_pozo(
@@ -10538,6 +10750,9 @@ def _claves_pozo_programa(*textos: str) -> set[str]:
             plana = clave_pozo_plana(trozo)
             if plana:
                 claves.add(plana)
+            normal = clave_ubicacion_normalizada(trozo)
+            if normal:
+                claves.add(normal)
             try:
                 largo = nombre_largo_excel(trozo)
             except Exception:
@@ -16737,8 +16952,9 @@ def render_cuadricula_pozos(fichas: list[dict], datos: dict) -> None:
 def render_unificacion_ubicaciones(datos: dict) -> None:
     with st.expander("Unificar ubicaciones duplicadas", expanded=False):
         st.caption(
-            "Detecta el mismo pozo escrito de formas distintas (por ejemplo PSN-262 y PSN262). "
-            "Previsualiza los pares antes de fusionarlos hacia el nombre canónico sin guion. "
+            "Detecta el mismo pozo escrito de formas distintas (por ejemplo PSN-262 y PSN262) "
+            "y los nombres que aún tienen guion (PSN-88, PSN-96). "
+            "Previsualiza los pares antes de fusionarlos o renombrarlos al nombre canónico sin guion. "
             "Antes de escribir se crea un respaldo de ubicaciones_equipos.json."
         )
         if st.button("Previsualizar duplicados", key="ub_preview_duplicados_btn"):
@@ -16842,12 +17058,7 @@ def render_pantalla_zonas_pozos(datos: dict) -> None:
     if busqueda:
         q = busqueda.casefold()
         coincidencias = sorted(
-            [
-                f
-                for f in datos["fichas"].values()
-                if q in f.get("nombre", "").casefold()
-                or q in clave_ubicacion(f.get("nombre", "")).casefold()
-            ],
+            [f for f in datos["fichas"].values() if _ficha_coincide_busqueda(f, busqueda)],
             key=lambda f: orden_natural_pozo(f.get("nombre", "")),
         )
         st.caption(f"{len(coincidencias)} coincidencia(s) para «{busqueda}».")
@@ -16902,11 +17113,7 @@ def render_listado_pozos_zona(datos: dict, zona_id: str) -> None:
     ).strip()
     if filtro:
         q = filtro.casefold()
-        fichas = [
-            f
-            for f in fichas
-            if q in f.get("nombre", "").casefold() or q in clave_ubicacion(f.get("nombre", "")).casefold()
-        ]
+        fichas = [f for f in fichas if _ficha_coincide_busqueda(f, filtro)]
         st.caption(f"{len(fichas)} pozo(s) en {titulo} que coinciden con «{filtro}».")
     else:
         st.caption(f"{len(fichas)} pozo(s) en {titulo}. Elige una tarjeta para abrir el detalle.")
@@ -17233,11 +17440,7 @@ def render_nav_ubicaciones(datos: dict) -> str | None:
         fichas = fichas_de_zona(datos, zona["id"])
         if busqueda:
             q = busqueda.casefold()
-            fichas = [
-                f
-                for f in datos["fichas"].values()
-                if q in f["nombre"].casefold() or q in clave_ubicacion(f["nombre"]).casefold()
-            ]
+            fichas = [f for f in datos["fichas"].values() if _ficha_coincide_busqueda(f, busqueda)]
             fichas = sorted(fichas, key=lambda f: f["nombre"])
         if not fichas:
             st.caption("No hay ubicaciones en esta zona.")
@@ -18980,6 +19183,9 @@ def _claves_pozo_actividades(df: pd.DataFrame) -> set[str]:
             plana = clave_pozo_plana(bruto)
             if plana and any(c.isalpha() for c in plana) and any(c.isdigit() for c in plana):
                 claves.add(plana)
+            normal = clave_ubicacion_normalizada(bruto)
+            if normal and any(c.isalpha() for c in normal) and any(c.isdigit() for c in normal):
+                claves.add(normal)
     return claves
 
 
@@ -18989,6 +19195,12 @@ def _pozo_en_actividades(item: dict, df: pd.DataFrame, claves: set[str]) -> bool
         for campo in ("nombre", "id"):
             plana = clave_pozo_plana(str(item.get(campo) or ""))
             if plana and plana in claves:
+                return True
+            normal = clave_ubicacion_normalizada(str(item.get(campo) or ""))
+            if normal and (
+                normal in claves
+                or any(clave_ubicacion_normalizada(clave) == normal for clave in claves)
+            ):
                 return True
     if df is None or not isinstance(df, pd.DataFrame) or df.empty:
         return False

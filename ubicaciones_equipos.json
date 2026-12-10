@@ -62,9 +62,9 @@
     }
   ],
   "fichas": {
-    "PS-1": {
-      "id": "PS-1",
-      "nombre": "PS-1",
+    "PS1": {
+      "id": "PS1",
+      "nombre": "PS1",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -73,11 +73,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-1",
+        "PS 1"
+      ]
     },
-    "PS-2": {
-      "id": "PS-2",
-      "nombre": "PS-2",
+    "PS2": {
+      "id": "PS2",
+      "nombre": "PS2",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -86,11 +89,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-2",
+        "PS 2"
+      ]
     },
-    "PS-5": {
-      "id": "PS-5",
-      "nombre": "PS-5",
+    "PS5": {
+      "id": "PS5",
+      "nombre": "PS5",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -99,11 +105,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-5",
+        "PS 5"
+      ]
     },
-    "PS-8": {
-      "id": "PS-8",
-      "nombre": "PS-8",
+    "PS8": {
+      "id": "PS8",
+      "nombre": "PS8",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -112,11 +121,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-8",
+        "PS 8"
+      ]
     },
-    "PS-12": {
-      "id": "PS-12",
-      "nombre": "PS-12",
+    "PS12": {
+      "id": "PS12",
+      "nombre": "PS12",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -125,11 +137,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-24 22:47",
-      "aliases": []
+      "aliases": [
+        "PS-12",
+        "PS 12"
+      ]
     },
-    "PSN-1": {
-      "id": "PSN-1",
-      "nombre": "PSN-1",
+    "PSN1": {
+      "id": "PSN1",
+      "nombre": "PSN1",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -138,11 +153,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-1",
+        "PSN 1"
+      ]
     },
-    "PSN-2": {
-      "id": "PSN-2",
-      "nombre": "PSN-2",
+    "PSN2": {
+      "id": "PSN2",
+      "nombre": "PSN2",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -151,11 +169,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-2",
+        "PSN 2"
+      ]
     },
-    "PA-1": {
-      "id": "PA-1",
-      "nombre": "PA-1",
+    "PA1": {
+      "id": "PA1",
+      "nombre": "PA1",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -164,11 +185,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PA-1",
+        "PA 1"
+      ]
     },
-    "PA-3": {
-      "id": "PA-3",
-      "nombre": "PA-3",
+    "PA3": {
+      "id": "PA3",
+      "nombre": "PA3",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -177,11 +201,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-24 22:47",
-      "aliases": []
+      "aliases": [
+        "PA-3",
+        "PA 3"
+      ]
     },
-    "PA-7": {
-      "id": "PA-7",
-      "nombre": "PA-7",
+    "PA7": {
+      "id": "PA7",
+      "nombre": "PA7",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -190,11 +217,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PA-7",
+        "PA 7"
+      ]
     },
-    "PGA-1": {
-      "id": "PGA-1",
-      "nombre": "PGA-1",
+    "PGA1": {
+      "id": "PGA1",
+      "nombre": "PGA1",
       "zona_id": "gallo",
       "prefijo": "PGA",
       "sector": "Gallo (GA)",
@@ -203,11 +233,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PGA-1",
+        "PGA 1",
+        "PG1",
+        "PG-1"
+      ]
     },
-    "PGA-2": {
-      "id": "PGA-2",
-      "nombre": "PGA-2",
+    "PGA2": {
+      "id": "PGA2",
+      "nombre": "PGA2",
       "zona_id": "gallo",
       "prefijo": "PGA",
       "sector": "Gallo (GA)",
@@ -216,11 +251,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PGA-2",
+        "PGA 2",
+        "PG2",
+        "PG-2"
+      ]
     },
-    "PGA-4": {
-      "id": "PGA-4",
-      "nombre": "PGA-4",
+    "PGA4": {
+      "id": "PGA4",
+      "nombre": "PGA4",
       "zona_id": "gallo",
       "prefijo": "PGA",
       "sector": "Gallo (GA)",
@@ -229,11 +269,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PGA-4",
+        "PGA 4",
+        "PG4",
+        "PG-4"
+      ]
     },
-    "PPB-1": {
-      "id": "PPB-1",
-      "nombre": "PPB-1",
+    "PPB1": {
+      "id": "PPB1",
+      "nombre": "PPB1",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -242,11 +287,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PPB-1",
+        "PPB 1",
+        "PB1",
+        "PB-1"
+      ]
     },
-    "PPB-2": {
-      "id": "PPB-2",
-      "nombre": "PPB-2",
+    "PPB2": {
+      "id": "PPB2",
+      "nombre": "PPB2",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -255,11 +305,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PPB-2",
+        "PPB 2",
+        "PB2",
+        "PB-2"
+      ]
     },
-    "PC-1": {
-      "id": "PC-1",
-      "nombre": "PC-1",
+    "PC1": {
+      "id": "PC1",
+      "nombre": "PC1",
       "zona_id": "coyotes",
       "prefijo": "PC",
       "sector": "Coyotes (Coy)",
@@ -268,11 +323,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PC-1",
+        "PC 1"
+      ]
     },
-    "PC-2": {
-      "id": "PC-2",
-      "nombre": "PC-2",
+    "PC2": {
+      "id": "PC2",
+      "nombre": "PC2",
       "zona_id": "coyotes",
       "prefijo": "PC",
       "sector": "Coyotes (Coy)",
@@ -281,7 +339,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PC-2",
+        "PC 2"
+      ]
     },
     "BSI": {
       "id": "BSI",
@@ -376,9 +437,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-18": {
-      "id": "PS-18",
-      "nombre": "PS-18",
+    "PS18": {
+      "id": "PS18",
+      "nombre": "PS18",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -387,7 +448,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-18",
+        "PS 18"
+      ]
     },
     "POZO 12-A": {
       "id": "POZO 12-A",
@@ -417,7 +481,7 @@
     },
     "PS4": {
       "id": "PS4",
-      "nombre": "ps4",
+      "nombre": "PS4",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -426,7 +490,11 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "ps4",
+        "PS-4",
+        "PS 4"
+      ]
     },
     "PS141": {
       "id": "PS141",
@@ -439,7 +507,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-141",
+        "PS 141"
+      ]
     },
     "PB109": {
       "id": "PB109",
@@ -452,7 +523,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PB-109",
+        "PB 109",
+        "PPB109",
+        "PPB-109"
+      ]
     },
     "PB129": {
       "id": "PB129",
@@ -465,7 +541,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PB-129",
+        "PB 129",
+        "PPB129",
+        "PPB-129"
+      ]
     },
     "PB163": {
       "id": "PB163",
@@ -478,7 +559,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PB-163",
+        "PB 163",
+        "PPB163",
+        "PPB-163"
+      ]
     },
     "PB264": {
       "id": "PB264",
@@ -491,7 +577,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PB-264",
+        "PB 264",
+        "PPB264",
+        "PPB-264"
+      ]
     },
     "PGA368": {
       "id": "PGA368",
@@ -504,7 +595,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PGA-368",
+        "PGA 368",
+        "PG368",
+        "PG-368"
+      ]
     },
     "PGA374": {
       "id": "PGA374",
@@ -517,7 +613,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PGA-374",
+        "PGA 374",
+        "PG374",
+        "PG-374"
+      ]
     },
     "PA67": {
       "id": "PA67",
@@ -530,7 +631,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PA-67",
+        "PA 67"
+      ]
     },
     "PA159": {
       "id": "PA159",
@@ -543,7 +647,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PA-159",
+        "PA 159"
+      ]
     },
     "PA189": {
       "id": "PA189",
@@ -556,7 +663,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PA-189",
+        "PA 189"
+      ]
     },
     "PS631": {
       "id": "PS631",
@@ -569,7 +679,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-631",
+        "PS 631"
+      ]
     },
     "PS653": {
       "id": "PS653",
@@ -582,7 +695,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-653",
+        "PS 653"
+      ]
     },
     "PS695": {
       "id": "PS695",
@@ -595,7 +711,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-695",
+        "PS 695"
+      ]
     },
     "PS697": {
       "id": "PS697",
@@ -608,7 +727,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-697",
+        "PS 697"
+      ]
     },
     "PS708": {
       "id": "PS708",
@@ -621,7 +743,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-708",
+        "PS 708"
+      ]
     },
     "PS792": {
       "id": "PS792",
@@ -634,7 +759,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-792",
+        "PS 792"
+      ]
     },
     "PS594": {
       "id": "PS594",
@@ -647,7 +775,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-594",
+        "PS 594"
+      ]
     },
     "PS673": {
       "id": "PS673",
@@ -660,7 +791,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-673",
+        "PS 673"
+      ]
     },
     "PS674": {
       "id": "PS674",
@@ -673,7 +807,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-674",
+        "PS 674"
+      ]
     },
     "PS774": {
       "id": "PS774",
@@ -686,7 +823,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-774",
+        "PS 774"
+      ]
     },
     "PS796": {
       "id": "PS796",
@@ -699,7 +839,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-796",
+        "PS 796"
+      ]
     },
     "PS123": {
       "id": "PS123",
@@ -712,7 +855,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-123",
+        "PS 123"
+      ]
     },
     "PS110D": {
       "id": "PS110D",
@@ -725,7 +871,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-110D",
+        "PS 110D"
+      ]
     },
     "PS652": {
       "id": "PS652",
@@ -738,7 +887,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-652",
+        "PS 652"
+      ]
     },
     "PS539": {
       "id": "PS539",
@@ -751,7 +903,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-539",
+        "PS 539"
+      ]
     },
     "PS509": {
       "id": "PS509",
@@ -764,7 +919,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-509",
+        "PS 509"
+      ]
     },
     "PS108": {
       "id": "PS108",
@@ -777,7 +935,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-108",
+        "PS 108"
+      ]
     },
     "PS515": {
       "id": "PS515",
@@ -790,7 +951,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-515",
+        "PS 515"
+      ]
     },
     "PS626": {
       "id": "PS626",
@@ -803,7 +967,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-626",
+        "PS 626"
+      ]
     },
     "PS658": {
       "id": "PS658",
@@ -816,7 +983,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-658",
+        "PS 658"
+      ]
     },
     "PS678": {
       "id": "PS678",
@@ -829,7 +999,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-678",
+        "PS 678"
+      ]
     },
     "PS694": {
       "id": "PS694",
@@ -842,7 +1015,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-694",
+        "PS 694"
+      ]
     },
     "PS696": {
       "id": "PS696",
@@ -855,7 +1031,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-696",
+        "PS 696"
+      ]
     },
     "PS702": {
       "id": "PS702",
@@ -868,7 +1047,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-702",
+        "PS 702"
+      ]
     },
     "PS703": {
       "id": "PS703",
@@ -881,7 +1063,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-703",
+        "PS 703"
+      ]
     },
     "PS507": {
       "id": "PS507",
@@ -894,7 +1079,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-507",
+        "PS 507"
+      ]
     },
     "PS537": {
       "id": "PS537",
@@ -907,7 +1095,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-537",
+        "PS 537"
+      ]
     },
     "PS672": {
       "id": "PS672",
@@ -920,7 +1111,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-672",
+        "PS 672"
+      ]
     },
     "PS636": {
       "id": "PS636",
@@ -933,7 +1127,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-636",
+        "PS 636"
+      ]
     },
     "PS106": {
       "id": "PS106",
@@ -946,7 +1143,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-106",
+        "PS 106"
+      ]
     },
     "PS662": {
       "id": "PS662",
@@ -959,7 +1159,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-662",
+        "PS 662"
+      ]
     },
     "PS112": {
       "id": "PS112",
@@ -972,7 +1175,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-112",
+        "PS 112"
+      ]
     },
     "PS118": {
       "id": "PS118",
@@ -985,7 +1191,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-118",
+        "PS 118"
+      ]
     },
     "PSN272": {
       "id": "PSN272",
@@ -998,7 +1207,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-272",
+        "PSN 272"
+      ]
     },
     "PSN190": {
       "id": "PSN190",
@@ -1011,7 +1223,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-190",
+        "PSN 190"
+      ]
     },
     "PSN222": {
       "id": "PSN222",
@@ -1024,7 +1239,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-222",
+        "PSN 222"
+      ]
     },
     "PSN224": {
       "id": "PSN224",
@@ -1037,7 +1255,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-224",
+        "PSN 224"
+      ]
     },
     "PSN281": {
       "id": "PSN281",
@@ -1050,7 +1271,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-281",
+        "PSN 281"
+      ]
     },
     "PSN249": {
       "id": "PSN249",
@@ -1063,7 +1287,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-249",
+        "PSN 249"
+      ]
     },
     "PSN76": {
       "id": "PSN76",
@@ -1076,7 +1303,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-76",
+        "PSN 76"
+      ]
     },
     "PSN263": {
       "id": "PSN263",
@@ -1089,7 +1319,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-263",
+        "PSN 263"
+      ]
     },
     "PSN261": {
       "id": "PSN261",
@@ -1102,7 +1335,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-261",
+        "PSN 261"
+      ]
     },
     "PSN334": {
       "id": "PSN334",
@@ -1115,7 +1351,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-334",
+        "PSN 334"
+      ]
     },
     "PSN118": {
       "id": "PSN118",
@@ -1128,7 +1367,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-118",
+        "PSN 118"
+      ]
     },
     "PSN291": {
       "id": "PSN291",
@@ -1141,7 +1383,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-291",
+        "PSN 291"
+      ]
     },
     "PSN294": {
       "id": "PSN294",
@@ -1154,7 +1399,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-294",
+        "PSN 294"
+      ]
     },
     "PSN68": {
       "id": "PSN68",
@@ -1167,7 +1415,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-68",
+        "PSN 68"
+      ]
     },
     "PSN2930": {
       "id": "PSN2930",
@@ -1180,7 +1431,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-2930",
+        "PSN 2930"
+      ]
     },
     "PSN269": {
       "id": "PSN269",
@@ -1193,7 +1447,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-269",
+        "PSN 269"
+      ]
     },
     "PC125": {
       "id": "PC125",
@@ -1207,7 +1464,9 @@
       "notas": "",
       "actualizado": "2026-09-27 23:50",
       "aliases": [
-        "POZO COY 125"
+        "POZO COY 125",
+        "PC-125",
+        "PC 125"
       ]
     },
     "PC141": {
@@ -1221,7 +1480,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-141",
+        "PC 141"
+      ]
     },
     "PC163": {
       "id": "PC163",
@@ -1234,7 +1496,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-163",
+        "PC 163"
+      ]
     },
     "PC146": {
       "id": "PC146",
@@ -1247,7 +1512,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-146",
+        "PC 146"
+      ]
     },
     "PC69": {
       "id": "PC69",
@@ -1260,7 +1528,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-69",
+        "PC 69"
+      ]
     },
     "PC161": {
       "id": "PC161",
@@ -1273,7 +1544,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-161",
+        "PC 161"
+      ]
     },
     "PC162": {
       "id": "PC162",
@@ -1286,7 +1560,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-162",
+        "PC 162"
+      ]
     },
     "PC186": {
       "id": "PC186",
@@ -1299,7 +1576,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-186",
+        "PC 186"
+      ]
     },
     "PC123": {
       "id": "PC123",
@@ -1312,7 +1592,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-123",
+        "PC 123"
+      ]
     },
     "PC143": {
       "id": "PC143",
@@ -1325,7 +1608,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-143",
+        "PC 143"
+      ]
     },
     "PC145": {
       "id": "PC145",
@@ -1338,7 +1624,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-145",
+        "PC 145"
+      ]
     },
     "PC164": {
       "id": "PC164",
@@ -1351,7 +1640,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-164",
+        "PC 164"
+      ]
     },
     "PC166": {
       "id": "PC166",
@@ -1364,7 +1656,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-166",
+        "PC 166"
+      ]
     },
     "PC168D": {
       "id": "PC168D",
@@ -1377,7 +1672,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-168D",
+        "PC 168D"
+      ]
     },
     "PC182": {
       "id": "PC182",
@@ -1390,7 +1688,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-182",
+        "PC 182"
+      ]
     },
     "PC184": {
       "id": "PC184",
@@ -1403,7 +1704,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-184",
+        "PC 184"
+      ]
     },
     "PC188": {
       "id": "PC188",
@@ -1416,7 +1720,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-188",
+        "PC 188"
+      ]
     },
     "PC47": {
       "id": "PC47",
@@ -1429,7 +1736,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-47",
+        "PC 47"
+      ]
     },
     "PC81": {
       "id": "PC81",
@@ -1442,7 +1752,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PC-81",
+        "PC 81"
+      ]
     },
     "PS1019": {
       "id": "PS1019",
@@ -1455,7 +1768,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-1019",
+        "PS 1019"
+      ]
     },
     "PS692H": {
       "id": "PS692H",
@@ -1468,7 +1784,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PS-692H",
+        "PS 692H"
+      ]
     },
     "PSN209": {
       "id": "PSN209",
@@ -1481,7 +1800,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-209",
+        "PSN 209"
+      ]
     },
     "PSN77": {
       "id": "PSN77",
@@ -1494,7 +1816,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-77",
+        "PSN 77"
+      ]
     },
     "PSN108": {
       "id": "PSN108",
@@ -1507,7 +1832,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-108",
+        "PSN 108"
+      ]
     },
     "PSN252": {
       "id": "PSN252",
@@ -1520,7 +1848,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-252",
+        "PSN 252"
+      ]
     },
     "PSN293": {
       "id": "PSN293",
@@ -1533,7 +1864,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-293",
+        "PSN 293"
+      ]
     },
     "PSN116": {
       "id": "PSN116",
@@ -1546,7 +1880,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-116",
+        "PSN 116"
+      ]
     },
     "PSN174": {
       "id": "PSN174",
@@ -1559,7 +1896,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-174",
+        "PSN 174"
+      ]
     },
     "PSN46": {
       "id": "PSN46",
@@ -1572,7 +1912,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-46",
+        "PSN 46"
+      ]
     },
     "PSN397": {
       "id": "PSN397",
@@ -1585,7 +1928,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-397",
+        "PSN 397"
+      ]
     },
     "PSN303": {
       "id": "PSN303",
@@ -1598,7 +1944,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-303",
+        "PSN 303"
+      ]
     },
     "PSN306": {
       "id": "PSN306",
@@ -1611,7 +1960,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-306",
+        "PSN 306"
+      ]
     },
     "PSN33": {
       "id": "PSN33",
@@ -1624,7 +1976,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-33",
+        "PSN 33"
+      ]
     },
     "PSN352": {
       "id": "PSN352",
@@ -1637,7 +1992,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-352",
+        "PSN 352"
+      ]
     },
     "PSN289": {
       "id": "PSN289",
@@ -1650,7 +2008,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-289",
+        "PSN 289"
+      ]
     },
     "PSN202": {
       "id": "PSN202",
@@ -1663,7 +2024,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "2026-09-27 23:50",
-      "aliases": []
+      "aliases": [
+        "PSN-202",
+        "PSN 202"
+      ]
     },
     "GDO-BSPB-IQ-SIN-01": {
       "id": "GDO-BSPB-IQ-SIN-01",
@@ -2363,9 +2727,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-232": {
-      "id": "PSN-232",
-      "nombre": "PSN-232",
+    "PSN232": {
+      "id": "PSN232",
+      "nombre": "PSN232",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2374,11 +2738,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-232",
+        "PSN 232"
+      ]
     },
-    "PS-794": {
-      "id": "PS-794",
-      "nombre": "PS-794",
+    "PS794": {
+      "id": "PS794",
+      "nombre": "PS794",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2387,11 +2754,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-794",
+        "PS 794"
+      ]
     },
-    "PSN-302": {
-      "id": "PSN-302",
-      "nombre": "PSN-302",
+    "PSN302": {
+      "id": "PSN302",
+      "nombre": "PSN302",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2400,11 +2770,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-302",
+        "PSN 302"
+      ]
     },
-    "PPB-162": {
-      "id": "PPB-162",
-      "nombre": "PPB-162",
+    "PPB162": {
+      "id": "PPB162",
+      "nombre": "PPB162",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -2413,11 +2786,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PPB-162",
+        "PPB 162",
+        "PB162",
+        "PB-162"
+      ]
     },
-    "PS-418": {
-      "id": "PS-418",
-      "nombre": "PS-418",
+    "PS418": {
+      "id": "PS418",
+      "nombre": "PS418",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2426,11 +2804,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-418",
+        "PS 418"
+      ]
     },
-    "PS-569": {
-      "id": "PS-569",
-      "nombre": "PS-569",
+    "PS569": {
+      "id": "PS569",
+      "nombre": "PS569",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2439,11 +2820,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-569",
+        "PS 569"
+      ]
     },
-    "PSN-88": {
-      "id": "PSN-88",
-      "nombre": "PSN-88",
+    "PSN88": {
+      "id": "PSN88",
+      "nombre": "PSN88",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2452,11 +2836,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-88",
+        "PSN 88"
+      ]
     },
-    "PGA-398": {
-      "id": "PGA-398",
-      "nombre": "PGA-398",
+    "PGA398": {
+      "id": "PGA398",
+      "nombre": "PGA398",
       "zona_id": "gallo",
       "prefijo": "PGA",
       "sector": "Gallo (GA)",
@@ -2465,11 +2852,16 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PGA-398",
+        "PGA 398",
+        "PG398",
+        "PG-398"
+      ]
     },
-    "PSN-377": {
-      "id": "PSN-377",
-      "nombre": "PSN-377",
+    "PSN377": {
+      "id": "PSN377",
+      "nombre": "PSN377",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2478,11 +2870,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-377",
+        "PSN 377"
+      ]
     },
-    "PSN-262": {
-      "id": "PSN-262",
-      "nombre": "PSN-262",
+    "PSN262": {
+      "id": "PSN262",
+      "nombre": "PSN262",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2491,7 +2886,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-262",
+        "PSN 262"
+      ]
     },
     "MPS106": {
       "id": "MPS106",
@@ -2519,87 +2917,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-458": {
-      "id": "PS-458",
-      "nombre": "PS-458",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PPB-266": {
-      "id": "PPB-266",
-      "nombre": "PPB-266",
-      "zona_id": "palo-blanco",
-      "prefijo": "PPB",
-      "sector": "Palo Blanco (PB)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-36": {
-      "id": "PSN-36",
-      "nombre": "PSN-36",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-375": {
-      "id": "PSN-375",
-      "nombre": "PSN-375",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-379": {
-      "id": "PSN-379",
-      "nombre": "PSN-379",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-187": {
-      "id": "PSN-187",
-      "nombre": "PSN-187",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-116": {
-      "id": "PS-116",
-      "nombre": "PS-116",
+    "PS458": {
+      "id": "PS458",
+      "nombre": "PS458",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2609,7 +2929,107 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "SOLEDAD 116"
+        "PS-458",
+        "PS 458"
+      ]
+    },
+    "PPB266": {
+      "id": "PPB266",
+      "nombre": "PPB266",
+      "zona_id": "palo-blanco",
+      "prefijo": "PPB",
+      "sector": "Palo Blanco (PB)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PPB-266",
+        "PPB 266",
+        "PB266",
+        "PB-266"
+      ]
+    },
+    "PSN36": {
+      "id": "PSN36",
+      "nombre": "PSN36",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-36",
+        "PSN 36"
+      ]
+    },
+    "PSN375": {
+      "id": "PSN375",
+      "nombre": "PSN375",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-375",
+        "PSN 375"
+      ]
+    },
+    "PSN379": {
+      "id": "PSN379",
+      "nombre": "PSN379",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-379",
+        "PSN 379"
+      ]
+    },
+    "PSN187": {
+      "id": "PSN187",
+      "nombre": "PSN187",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-187",
+        "PSN 187"
+      ]
+    },
+    "PS116": {
+      "id": "PS116",
+      "nombre": "PS116",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "SOLEDAD 116",
+        "PS-116",
+        "PS 116"
       ]
     },
     "BLQ-SOL-SUR": {
@@ -2625,9 +3045,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-339": {
-      "id": "PS-339",
-      "nombre": "PS-339",
+    "PS339": {
+      "id": "PS339",
+      "nombre": "PS339",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2636,11 +3056,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-339",
+        "PS 339"
+      ]
     },
-    "PS-628": {
-      "id": "PS-628",
-      "nombre": "PS-628",
+    "PS628": {
+      "id": "PS628",
+      "nombre": "PS628",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2649,11 +3072,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-628",
+        "PS 628"
+      ]
     },
-    "PS-701": {
-      "id": "PS-701",
-      "nombre": "PS-701",
+    "PS701": {
+      "id": "PS701",
+      "nombre": "PS701",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2662,7 +3088,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-701",
+        "PS 701"
+      ]
     },
     "OLD MODI 6\"": {
       "id": "OLD MODI 6\"",
@@ -2677,9 +3106,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PPB-161": {
-      "id": "PPB-161",
-      "nombre": "PPB-161",
+    "PPB161": {
+      "id": "PPB161",
+      "nombre": "PPB161",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -2688,7 +3117,12 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PPB-161",
+        "PPB 161",
+        "PB161",
+        "PB-161"
+      ]
     },
     "MPSN66": {
       "id": "MPSN66",
@@ -2703,9 +3137,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-217": {
-      "id": "PSN-217",
-      "nombre": "PSN-217",
+    "PSN217": {
+      "id": "PSN217",
+      "nombre": "PSN217",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2714,7 +3148,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-217",
+        "PSN 217"
+      ]
     },
     "MPS130": {
       "id": "MPS130",
@@ -2729,9 +3166,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-24": {
-      "id": "PSN-24",
-      "nombre": "PSN-24",
+    "PSN24": {
+      "id": "PSN24",
+      "nombre": "PSN24",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2740,24 +3177,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-24",
+        "PSN 24"
+      ]
     },
-    "PGA-358": {
-      "id": "PGA-358",
-      "nombre": "PGA-358",
-      "zona_id": "gallo",
-      "prefijo": "PGA",
-      "sector": "Gallo (GA)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PGA-352": {
-      "id": "PGA-352",
-      "nombre": "PGA-352",
+    "PGA358": {
+      "id": "PGA358",
+      "nombre": "PGA358",
       "zona_id": "gallo",
       "prefijo": "PGA",
       "sector": "Gallo (GA)",
@@ -2767,7 +3194,29 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "POZO GALLO 352"
+        "PGA-358",
+        "PGA 358",
+        "PG358",
+        "PG-358"
+      ]
+    },
+    "PGA352": {
+      "id": "PGA352",
+      "nombre": "PGA352",
+      "zona_id": "gallo",
+      "prefijo": "PGA",
+      "sector": "Gallo (GA)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "POZO GALLO 352",
+        "PGA-352",
+        "PGA 352",
+        "PG352",
+        "PG-352"
       ]
     },
     "OLG PS794": {
@@ -2809,9 +3258,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-339": {
-      "id": "PSN-339",
-      "nombre": "PSN-339",
+    "PSN339": {
+      "id": "PSN339",
+      "nombre": "PSN339",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -2820,7 +3269,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-339",
+        "PSN 339"
+      ]
     },
     "BLQ-SOL-NTE": {
       "id": "BLQ-SOL-NTE",
@@ -2835,9 +3287,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-130": {
-      "id": "PS-130",
-      "nombre": "PS-130",
+    "PS130": {
+      "id": "PS130",
+      "nombre": "PS130",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2846,7 +3298,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-130",
+        "PS 130"
+      ]
     },
     "MPS794": {
       "id": "MPS794",
@@ -2861,9 +3316,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-567": {
-      "id": "PS-567",
-      "nombre": "PS-567",
+    "PS567": {
+      "id": "PS567",
+      "nombre": "PS567",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -2873,131 +3328,30 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "P567"
+        "P567",
+        "PS-567",
+        "PS 567"
       ]
     },
-    "PSN-3": {
-      "id": "PSN-3",
-      "nombre": "PSN-3",
+    "PSN3": {
+      "id": "PSN3",
+      "nombre": "PSN3",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-547": {
-      "id": "PS-547",
-      "nombre": "PS-547",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-358": {
-      "id": "PSN-358",
-      "nombre": "PSN-358",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PGA-204": {
-      "id": "PGA-204",
-      "nombre": "PGA-204",
-      "zona_id": "gallo",
-      "prefijo": "PGA",
-      "sector": "Gallo (GA)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-313": {
-      "id": "PSN-313",
-      "nombre": "PSN-313",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-519": {
-      "id": "PS-519",
-      "nombre": "PS-519",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-579": {
-      "id": "PS-579",
-      "nombre": "PS-579",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PGA-356": {
-      "id": "PGA-356",
-      "nombre": "PGA-356",
-      "zona_id": "gallo",
-      "prefijo": "PGA",
-      "sector": "Gallo (GA)",
       "equipo_mci": "",
       "equipo_ub": "",
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "POZO GALLO 356"
+        "PSN-3",
+        "PSN 3"
       ]
     },
-    "PGA-218": {
-      "id": "PGA-218",
-      "nombre": "PGA-218",
-      "zona_id": "gallo",
-      "prefijo": "PGA",
-      "sector": "Gallo (GA)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-549": {
-      "id": "PS-549",
-      "nombre": "PS-549",
+    "PS547": {
+      "id": "PS547",
+      "nombre": "PS547",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3007,25 +3361,13 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "POZO SOLEDAD 549"
+        "PS-547",
+        "PS 547"
       ]
     },
-    "PS-127": {
-      "id": "PS-127",
-      "nombre": "PS-127",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-242": {
-      "id": "PSN-242",
-      "nombre": "PSN-242",
+    "PSN358": {
+      "id": "PSN358",
+      "nombre": "PSN358",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3034,7 +3376,162 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-358",
+        "PSN 358"
+      ]
+    },
+    "PGA204": {
+      "id": "PGA204",
+      "nombre": "PGA204",
+      "zona_id": "gallo",
+      "prefijo": "PGA",
+      "sector": "Gallo (GA)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PGA-204",
+        "PGA 204",
+        "PG204",
+        "PG-204"
+      ]
+    },
+    "PSN313": {
+      "id": "PSN313",
+      "nombre": "PSN313",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-313",
+        "PSN 313"
+      ]
+    },
+    "PS519": {
+      "id": "PS519",
+      "nombre": "PS519",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS-519",
+        "PS 519"
+      ]
+    },
+    "PS579": {
+      "id": "PS579",
+      "nombre": "PS579",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS-579",
+        "PS 579"
+      ]
+    },
+    "PGA356": {
+      "id": "PGA356",
+      "nombre": "PGA356",
+      "zona_id": "gallo",
+      "prefijo": "PGA",
+      "sector": "Gallo (GA)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "POZO GALLO 356",
+        "PGA-356",
+        "PGA 356",
+        "PG356",
+        "PG-356"
+      ]
+    },
+    "PGA218": {
+      "id": "PGA218",
+      "nombre": "PGA218",
+      "zona_id": "gallo",
+      "prefijo": "PGA",
+      "sector": "Gallo (GA)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PGA-218",
+        "PGA 218",
+        "PG218",
+        "PG-218"
+      ]
+    },
+    "PS549": {
+      "id": "PS549",
+      "nombre": "PS549",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "POZO SOLEDAD 549",
+        "PS-549",
+        "PS 549"
+      ]
+    },
+    "PS127": {
+      "id": "PS127",
+      "nombre": "PS127",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS-127",
+        "PS 127"
+      ]
+    },
+    "PSN242": {
+      "id": "PSN242",
+      "nombre": "PSN242",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-242",
+        "PSN 242"
+      ]
     },
     "OLG PGA204": {
       "id": "OLG PGA204",
@@ -3075,9 +3572,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-319": {
-      "id": "PS-319",
-      "nombre": "PS-319",
+    "PS319": {
+      "id": "PS319",
+      "nombre": "PS319",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3086,7 +3583,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-319",
+        "PS 319"
+      ]
     },
     "OLG PS529": {
       "id": "OLG PS529",
@@ -3114,9 +3614,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-498": {
-      "id": "PS-498",
-      "nombre": "PS-498",
+    "PS498": {
+      "id": "PS498",
+      "nombre": "PS498",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3125,7 +3625,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-498",
+        "PS 498"
+      ]
     },
     "OLD-BSMI": {
       "id": "OLD-BSMI",
@@ -3153,9 +3656,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-31": {
-      "id": "PSN-31",
-      "nombre": "PSN-31",
+    "PSN31": {
+      "id": "PSN31",
+      "nombre": "PSN31",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3164,11 +3667,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-31",
+        "PSN 31"
+      ]
     },
-    "PS-656": {
-      "id": "PS-656",
-      "nombre": "PS-656",
+    "PS656": {
+      "id": "PS656",
+      "nombre": "PS656",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3177,11 +3683,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-656",
+        "PS 656"
+      ]
     },
-    "PS-101": {
-      "id": "PS-101",
-      "nombre": "PS-101",
+    "PS101": {
+      "id": "PS101",
+      "nombre": "PS101",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3190,11 +3699,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-101",
+        "PS 101"
+      ]
     },
-    "PSN-181": {
-      "id": "PSN-181",
-      "nombre": "PSN-181",
+    "PSN181": {
+      "id": "PSN181",
+      "nombre": "PSN181",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3203,11 +3715,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-181",
+        "PSN 181"
+      ]
     },
-    "PS-153": {
-      "id": "PS-153",
-      "nombre": "PS-153",
+    "PS153": {
+      "id": "PS153",
+      "nombre": "PS153",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3216,11 +3731,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-153",
+        "PS 153"
+      ]
     },
-    "PSN-374": {
-      "id": "PSN-374",
-      "nombre": "PSN-374",
+    "PSN374": {
+      "id": "PSN374",
+      "nombre": "PSN374",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3229,11 +3747,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-374",
+        "PSN 374"
+      ]
     },
-    "PSN-279": {
-      "id": "PSN-279",
-      "nombre": "PSN-279",
+    "PSN279": {
+      "id": "PSN279",
+      "nombre": "PSN279",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3242,11 +3763,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-279",
+        "PSN 279"
+      ]
     },
-    "PA-175": {
-      "id": "PA-175",
-      "nombre": "PA-175",
+    "PA175": {
+      "id": "PA175",
+      "nombre": "PA175",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -3255,11 +3779,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PA-175",
+        "PA 175"
+      ]
     },
-    "PSN-251": {
-      "id": "PSN-251",
-      "nombre": "PSN-251",
+    "PSN251": {
+      "id": "PSN251",
+      "nombre": "PSN251",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3268,11 +3795,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-251",
+        "PSN 251"
+      ]
     },
-    "PS-120": {
-      "id": "PS-120",
-      "nombre": "PS-120",
+    "PS120": {
+      "id": "PS120",
+      "nombre": "PS120",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3281,11 +3811,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-120",
+        "PS 120"
+      ]
     },
-    "PS-516": {
-      "id": "PS-516",
-      "nombre": "PS-516",
+    "PS516": {
+      "id": "PS516",
+      "nombre": "PS516",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3294,11 +3827,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-516",
+        "PS 516"
+      ]
     },
-    "PS-172": {
-      "id": "PS-172",
-      "nombre": "PS-172",
+    "PS172": {
+      "id": "PS172",
+      "nombre": "PS172",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3307,7 +3843,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-172",
+        "PS 172"
+      ]
     },
     "ALMACEN NORTE": {
       "id": "ALMACEN NORTE",
@@ -3322,9 +3861,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-201": {
-      "id": "PSN-201",
-      "nombre": "PSN-201",
+    "PSN201": {
+      "id": "PSN201",
+      "nombre": "PSN201",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3333,11 +3872,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-201",
+        "PSN 201"
+      ]
     },
-    "PA-1363": {
-      "id": "PA-1363",
-      "nombre": "PA-1363",
+    "PA1363": {
+      "id": "PA1363",
+      "nombre": "PA1363",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -3346,11 +3888,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PA-1363",
+        "PA 1363"
+      ]
     },
-    "PSN-151": {
-      "id": "PSN-151",
-      "nombre": "PSN-151",
+    "PSN151": {
+      "id": "PSN151",
+      "nombre": "PSN151",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3359,11 +3904,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-151",
+        "PSN 151"
+      ]
     },
-    "PSN-312": {
-      "id": "PSN-312",
-      "nombre": "PSN-312",
+    "PSN312": {
+      "id": "PSN312",
+      "nombre": "PSN312",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3372,11 +3920,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-312",
+        "PSN 312"
+      ]
     },
-    "PSN-172": {
-      "id": "PSN-172",
-      "nombre": "PSN-172",
+    "PSN172": {
+      "id": "PSN172",
+      "nombre": "PSN172",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3385,11 +3936,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-172",
+        "PSN 172"
+      ]
     },
-    "PSN-211": {
-      "id": "PSN-211",
-      "nombre": "PSN-211",
+    "PSN211": {
+      "id": "PSN211",
+      "nombre": "PSN211",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3398,11 +3952,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-211",
+        "PSN 211"
+      ]
     },
-    "PSN-282": {
-      "id": "PSN-282",
-      "nombre": "PSN-282",
+    "PSN282": {
+      "id": "PSN282",
+      "nombre": "PSN282",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3411,63 +3968,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-282",
+        "PSN 282"
+      ]
     },
-    "PS-692": {
-      "id": "PS-692",
-      "nombre": "PS-692",
-      "zona_id": "soledad",
-      "prefijo": "PS",
-      "sector": "Soledad (S)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-372": {
-      "id": "PSN-372",
-      "nombre": "PSN-372",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-96": {
-      "id": "PSN-96",
-      "nombre": "PSN-96",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PSN-158": {
-      "id": "PSN-158",
-      "nombre": "PSN-158",
-      "zona_id": "soledad-norte",
-      "prefijo": "PSN",
-      "sector": "Soledad Norte (SN)",
-      "equipo_mci": "",
-      "equipo_ub": "",
-      "estatus": "Operativo",
-      "notas": "",
-      "actualizado": "",
-      "aliases": []
-    },
-    "PS-9": {
-      "id": "PS-9",
-      "nombre": "PS-9",
+    "PS692": {
+      "id": "PS692",
+      "nombre": "PS692",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3477,12 +3985,13 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "PS09"
+        "PS-692",
+        "PS 692"
       ]
     },
-    "PSN-72": {
-      "id": "PSN-72",
-      "nombre": "PSN-72",
+    "PSN372": {
+      "id": "PSN372",
+      "nombre": "PSN372",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3491,7 +4000,75 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-372",
+        "PSN 372"
+      ]
+    },
+    "PSN96": {
+      "id": "PSN96",
+      "nombre": "PSN96",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-96",
+        "PSN 96"
+      ]
+    },
+    "PSN158": {
+      "id": "PSN158",
+      "nombre": "PSN158",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-158",
+        "PSN 158"
+      ]
+    },
+    "PS9": {
+      "id": "PS9",
+      "nombre": "PS9",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS09",
+        "PS-9",
+        "PS 9"
+      ]
+    },
+    "PSN72": {
+      "id": "PSN72",
+      "nombre": "PSN72",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-72",
+        "PSN 72"
+      ]
     },
     "PDN272": {
       "id": "PDN272",
@@ -3506,9 +4083,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PSN-43": {
-      "id": "PSN-43",
-      "nombre": "PSN-43",
+    "PSN43": {
+      "id": "PSN43",
+      "nombre": "PSN43",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3517,11 +4094,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-43",
+        "PSN 43"
+      ]
     },
-    "PSN-152": {
-      "id": "PSN-152",
-      "nombre": "PSN-152",
+    "PSN152": {
+      "id": "PSN152",
+      "nombre": "PSN152",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3530,11 +4110,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-152",
+        "PSN 152"
+      ]
     },
-    "PA-1691": {
-      "id": "PA-1691",
-      "nombre": "PA-1691",
+    "PA1691": {
+      "id": "PA1691",
+      "nombre": "PA1691",
       "zona_id": "aragon",
       "prefijo": "PA",
       "sector": "Aragon (A)",
@@ -3543,11 +4126,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PA-1691",
+        "PA 1691"
+      ]
     },
-    "PS-576": {
-      "id": "PS-576",
-      "nombre": "PS-576",
+    "PS576": {
+      "id": "PS576",
+      "nombre": "PS576",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3556,11 +4142,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-576",
+        "PS 576"
+      ]
     },
-    "PPB-286": {
-      "id": "PPB-286",
-      "nombre": "PPB-286",
+    "PPB286": {
+      "id": "PPB286",
+      "nombre": "PPB286",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -3570,12 +4159,15 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "PB286"
+        "PB286",
+        "PPB-286",
+        "PPB 286",
+        "PB-286"
       ]
     },
-    "PS-128": {
-      "id": "PS-128",
-      "nombre": "PS-128",
+    "PS128": {
+      "id": "PS128",
+      "nombre": "PS128",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3584,11 +4176,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-128",
+        "PS 128"
+      ]
     },
-    "PS-691": {
-      "id": "PS-691",
-      "nombre": "PS-691",
+    "PS691": {
+      "id": "PS691",
+      "nombre": "PS691",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3597,11 +4192,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-691",
+        "PS 691"
+      ]
     },
-    "PS-224": {
-      "id": "PS-224",
-      "nombre": "PS-224",
+    "PS224": {
+      "id": "PS224",
+      "nombre": "PS224",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3610,11 +4208,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-224",
+        "PS 224"
+      ]
     },
-    "PSN-207": {
-      "id": "PSN-207",
-      "nombre": "PSN-207",
+    "PSN207": {
+      "id": "PSN207",
+      "nombre": "PSN207",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3623,11 +4224,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-207",
+        "PSN 207"
+      ]
     },
-    "PSN-176": {
-      "id": "PSN-176",
-      "nombre": "PSN-176",
+    "PSN176": {
+      "id": "PSN176",
+      "nombre": "PSN176",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3636,11 +4240,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-176",
+        "PSN 176"
+      ]
     },
-    "PSN-212": {
-      "id": "PSN-212",
-      "nombre": "PSN-212",
+    "PSN212": {
+      "id": "PSN212",
+      "nombre": "PSN212",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3649,11 +4256,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-212",
+        "PSN 212"
+      ]
     },
-    "PSN-237": {
-      "id": "PSN-237",
-      "nombre": "PSN-237",
+    "PSN237": {
+      "id": "PSN237",
+      "nombre": "PSN237",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3662,11 +4272,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-237",
+        "PSN 237"
+      ]
     },
-    "PSN-241": {
-      "id": "PSN-241",
-      "nombre": "PSN-241",
+    "PSN241": {
+      "id": "PSN241",
+      "nombre": "PSN241",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3675,11 +4288,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-241",
+        "PSN 241"
+      ]
     },
-    "PPB-1019": {
-      "id": "PPB-1019",
-      "nombre": "PPB-1019",
+    "PPB1019": {
+      "id": "PPB1019",
+      "nombre": "PPB1019",
       "zona_id": "palo-blanco",
       "prefijo": "PPB",
       "sector": "Palo Blanco (PB)",
@@ -3689,12 +4305,15 @@
       "notas": "",
       "actualizado": "",
       "aliases": [
-        "PB1019"
+        "PB1019",
+        "PPB-1019",
+        "PPB 1019",
+        "PB-1019"
       ]
     },
-    "PSN-301": {
-      "id": "PSN-301",
-      "nombre": "PSN-301",
+    "PSN301": {
+      "id": "PSN301",
+      "nombre": "PSN301",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3703,11 +4322,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-301",
+        "PSN 301"
+      ]
     },
-    "PS-529": {
-      "id": "PS-529",
-      "nombre": "PS-529",
+    "PS529": {
+      "id": "PS529",
+      "nombre": "PS529",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3716,11 +4338,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-529",
+        "PS 529"
+      ]
     },
-    "PS-707": {
-      "id": "PS-707",
-      "nombre": "PS-707",
+    "PS707": {
+      "id": "PS707",
+      "nombre": "PS707",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3729,7 +4354,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-707",
+        "PS 707"
+      ]
     },
     "AREA SUR": {
       "id": "AREA SUR",
@@ -3770,9 +4398,9 @@
       "actualizado": "",
       "aliases": []
     },
-    "PS-286": {
-      "id": "PS-286",
-      "nombre": "PS-286",
+    "PS286": {
+      "id": "PS286",
+      "nombre": "PS286",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3781,11 +4409,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-286",
+        "PS 286"
+      ]
     },
-    "PSN-145": {
-      "id": "PSN-145",
-      "nombre": "PSN-145",
+    "PSN145": {
+      "id": "PSN145",
+      "nombre": "PSN145",
       "zona_id": "soledad-norte",
       "prefijo": "PSN",
       "sector": "Soledad Norte (SN)",
@@ -3794,11 +4425,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PSN-145",
+        "PSN 145"
+      ]
     },
-    "PS-377": {
-      "id": "PS-377",
-      "nombre": "PS-377",
+    "PS377": {
+      "id": "PS377",
+      "nombre": "PS377",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3807,11 +4441,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-377",
+        "PS 377"
+      ]
     },
-    "PS-671": {
-      "id": "PS-671",
-      "nombre": "PS-671",
+    "PS671": {
+      "id": "PS671",
+      "nombre": "PS671",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3820,11 +4457,14 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-671",
+        "PS 671"
+      ]
     },
-    "PS-271": {
-      "id": "PS-271",
-      "nombre": "PS-271",
+    "PS271": {
+      "id": "PS271",
+      "nombre": "PS271",
       "zona_id": "soledad",
       "prefijo": "PS",
       "sector": "Soledad (S)",
@@ -3833,7 +4473,10 @@
       "estatus": "Operativo",
       "notas": "",
       "actualizado": "",
-      "aliases": []
+      "aliases": [
+        "PS-271",
+        "PS 271"
+      ]
     },
     "ECSN": {
       "id": "ECSN",
@@ -3854,12 +4497,12 @@
       "id": "5e98892bd4",
       "fecha": "2026-09-24",
       "tipo": "MCI",
-      "pozo": "PS-12",
-      "pozo_id": "PS-12",
+      "pozo": "PS12",
+      "pozo_id": "PS12",
       "equipo_anterior": "",
       "equipo_nuevo": "MCI tipo Arrow",
-      "origen": "PA-3",
-      "origen_id": "PA-3",
+      "origen": "PA3",
+      "origen_id": "PA3",
       "motivo": "Reubicacion de prueba",
       "registrado": "2026-09-24 22:47"
     }
