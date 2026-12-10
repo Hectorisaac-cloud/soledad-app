@@ -32265,52 +32265,59 @@ def _tabla_reporte_ejecutivo(filas: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(registros, columns=columnas)
 
 
+def _html_celda_reporte_ejecutivo(valor: str, multilinea: bool = False) -> str:
+    """Escapa texto; si es multilinea, convierte saltos a <br> (después del escape)."""
+    texto = str(valor or "").replace("\r\n", "\n").replace("\r", "\n")
+    seguro = html.escape(texto)
+    if multilinea:
+        return seguro.replace("\n", "<br>")
+    return seguro
+
+
 def _html_tabla_reporte_ejecutivo(tabla: pd.DataFrame) -> str:
-    """Tabla HTML que respeta saltos de línea en Insumo/Refacción (st.dataframe los aplana)."""
+    """Tabla HTML real para Streamlit: sin sangría inicial (evita bloque de código Markdown)."""
     columnas = list(tabla.columns)
-    estilos = """
-    <style>
-      .ejec-ops-wrap { overflow-x: auto; margin: 0.35rem 0 0.85rem; }
-      .ejec-ops-tabla {
-        width: 100%; border-collapse: collapse; table-layout: auto;
-        font-size: 0.86rem; color: #e2e8f0; background: #0f172a;
-      }
-      .ejec-ops-tabla th {
-        background: #1e293b; color: #f8fafc; font-weight: 700;
-        border: 1px solid #334155; padding: 0.55rem 0.6rem; text-align: center;
-        white-space: nowrap;
-      }
-      .ejec-ops-tabla td {
-        border: 1px solid #334155; padding: 0.55rem 0.65rem;
-        vertical-align: top; text-align: center;
-      }
-      .ejec-ops-tabla tr:nth-child(even) td { background: #111827; }
-      .ejec-ops-tabla td.ejec-ops-insumo {
-        text-align: left; white-space: pre-line; line-height: 1.35;
-        min-width: 14rem; max-width: 28rem; word-break: break-word;
-      }
-      .ejec-ops-tabla td.ejec-ops-desc {
-        text-align: left; min-width: 11rem; max-width: 22rem;
-      }
-    </style>
-    """
+    # CSS en una sola línea / sin indentación: Markdown trata 4+ espacios como código.
+    estilos = (
+        "<style>"
+        ".ejec-ops-wrap{overflow-x:auto;margin:0.35rem 0 0.85rem;}"
+        ".ejec-ops-tabla{width:100%;border-collapse:collapse;table-layout:auto;"
+        "font-size:0.86rem;color:#e2e8f0;background:#0f172a;}"
+        ".ejec-ops-tabla th{background:#1e293b;color:#f8fafc;font-weight:700;"
+        "border:1px solid #334155;padding:0.55rem 0.6rem;text-align:center;white-space:nowrap;}"
+        ".ejec-ops-tabla td{border:1px solid #334155;padding:0.55rem 0.65rem;"
+        "vertical-align:top;text-align:center;}"
+        ".ejec-ops-tabla tr:nth-child(even) td{background:#111827;}"
+        ".ejec-ops-tabla td.ejec-ops-insumo{text-align:left;line-height:1.4;"
+        "min-width:14rem;max-width:28rem;word-break:break-word;}"
+        ".ejec-ops-tabla td.ejec-ops-desc{text-align:left;min-width:11rem;max-width:22rem;}"
+        "</style>"
+    )
     cabeza = "".join(f"<th>{html.escape(str(col))}</th>" for col in columnas)
     filas_html = []
     for _, fila in tabla.iterrows():
         celdas = []
         for col in columnas:
             valor = "" if pd.isna(fila[col]) else str(fila[col])
-            clase = ""
             if col == "Insumo/Refacción":
-                clase = ' class="ejec-ops-insumo"'
+                celdas.append(
+                    f'<td class="ejec-ops-insumo">{_html_celda_reporte_ejecutivo(valor, multilinea=True)}</td>'
+                )
             elif col == "Descripción de la actividad":
-                clase = ' class="ejec-ops-desc"'
-            celdas.append(f"<td{clase}>{html.escape(valor)}</td>")
+                celdas.append(
+                    f'<td class="ejec-ops-desc">{_html_celda_reporte_ejecutivo(valor, multilinea=True)}</td>'
+                )
+            else:
+                celdas.append(f"<td>{_html_celda_reporte_ejecutivo(valor)}</td>")
         filas_html.append(f"<tr>{''.join(celdas)}</tr>")
+    # Fragmento compacto en una sola línea lógica (sin espacios iniciales de bloque).
     return (
-        f"{estilos}<div class='ejec-ops-wrap'><table class='ejec-ops-tabla'>"
+        f"{estilos}"
+        f'<div class="ejec-ops-wrap">'
+        f'<table class="ejec-ops-tabla">'
         f"<thead><tr>{cabeza}</tr></thead>"
-        f"<tbody>{''.join(filas_html)}</tbody></table></div>"
+        f"<tbody>{''.join(filas_html)}</tbody>"
+        f"</table></div>"
     )
 
 
