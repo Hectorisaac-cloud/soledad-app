@@ -28483,6 +28483,232 @@ def _estilo_calendario_asistencia() -> str:
     """
 
 
+def _texto_ficha_calendario(valor) -> str:
+    texto = str(valor or "").strip()
+    if not texto or texto.casefold() in {"nan", "none", "<na>", "nat"}:
+        return ""
+    return " ".join(texto.split())
+
+
+def _fichas_desde_texto_personal(texto: str) -> str:
+    """Deja la ficha numérica cuando el texto ya la trae o empieza por ella."""
+    texto = _texto_ficha_calendario(texto)
+    if not texto:
+        return ""
+    compacto = re.sub(r"\s+", "", texto).replace("/", "-")
+    if re.fullmatch(r"\d+(?:-\d+)*", compacto):
+        return compacto
+    fichas = []
+    for trozo in re.split(r"\s*[·|/]\s*", texto):
+        hallado = re.match(r"^(\d+)\b", trozo.strip())
+        if hallado and hallado.group(1) not in fichas:
+            fichas.append(hallado.group(1))
+    return "-".join(fichas) if fichas else texto
+
+
+def _unir_fichas_calendario(partes: list[str]) -> str:
+    partes = [parte for parte in partes if parte]
+    if not partes:
+        return ""
+    if all(re.fullmatch(r"[\d-]+", parte) for parte in partes):
+        fichas = []
+        for parte in partes:
+            for ficha in parte.split("-"):
+                if ficha and ficha not in fichas:
+                    fichas.append(ficha)
+        return "-".join(fichas)
+    return " / ".join(partes)
+
+
+def fichas_titulares_referencia_calendario(referencia: list[dict]) -> dict[str, str]:
+    """Ficha titular más repetida de cada cuadrilla en el calendario de referencia."""
+    conteos: dict[str, dict[str, int]] = {}
+    for calendario in referencia or []:
+        for fila in calendario.get("filas") or []:
+            clave = clave_cuadrilla_oficial(str(fila.get("cuadrilla") or ""))
+            if not clave:
+                continue
+            for valor in (fila.get("celdas") or {}).values():
+                texto = _texto_ficha_calendario(valor)
+                if not texto or _casilla_calendario_vacia(texto) or _es_descanso_fo(texto):
+                    continue
+                if texto.casefold() == "en campo":
+                    continue
+                ficha = _fichas_desde_texto_personal(texto) or texto
+                conteos.setdefault(clave, {})
+                conteos[clave][ficha] = conteos[clave].get(ficha, 0) + 1
+    return {
+        clave: sorted(valores.items(), key=lambda par: (-par[1], par[0]))[0][0]
+        for clave, valores in conteos.items()
+        if valores
+    }
+
+
+def ficha_titular_referencia(cuadrilla: str, respaldo: str = "") -> str:
+    """Ficha titular de referencia, desde el personal y las coberturas guardadas."""
+    item = posicion_personal_cuadrilla(cuadrilla)
+    codigo = codigo_dotacion_cuadrilla(item)
+    if codigo:
+        return codigo
+    nombres = [
+        _texto_ficha_calendario(item.get(clave))
+        for clave in ("mecanico", "ayudante", "apoyo")
+        if _texto_ficha_calendario(item.get(clave))
+    ]
+    if nombres:
+        return _unir_fichas_calendario([_fichas_desde_texto_personal(nombre) for nombre in nombres])
+    return _fichas_desde_texto_personal(respaldo) or _texto_ficha_calendario(respaldo)
+
+
+def _ficha_intervencion_calendario(fila) -> str:
+    turno = [
+        _fichas_desde_texto_personal(fila.get(columna))
+        for columna in ("MECANICO EN TURNO", "AYUDANTE EN TURNO")
+    ]
+    unido = _unir_fichas_calendario(turno)
+    if unido:
+        return unido
+    personal = _texto_ficha_calendario(fila.get("PERSONAL"))
+    if personal:
+        return _fichas_desde_texto_personal(personal) or personal
+    titulares = [
+        _fichas_desde_texto_personal(fila.get(columna))
+        for columna in ("MECANICO TITULAR", "AYUDANTE TITULAR")
+    ]
+    return _unir_fichas_calendario(titulares)
+
+
+def fichas_intervencion_calendario(df: pd.DataFrame | None = None) -> dict[tuple[str, date], str]:
+    base = df if isinstance(df, pd.DataFrame) else bitacora_con_fechas(cargar_bitacora())
+    if base is None or base.empty or "CUADRILLA" not in base.columns:
+        return {}
+    if "_fecha" not in base.columns:
+        base = bitacora_con_fechas(base)
+    fichas: dict[tuple[str, date], list[str]] = {}
+    for _, fila in base.iterrows():
+        dia = _dia_calendario(fila.get("_fecha"))
+        if not isinstance(dia, date):
+            continue
+        clave = clave_cuadrilla_oficial(str(fila.get("CUADRILLA") or ""))
+        if not clave:
+            continue
+        fichas.setdefault((clave, dia), [])
+        ficha = _ficha_intervencion_calendario(fila)
+        if ficha and ficha not in fichas[(clave, dia)]:
+            fichas[(clave, dia)].append(ficha)
+    return {clave: " / ".join(valores) for clave, valores in fichas.items()}
+
+
+def meses_calendario_actividades(
+    referencia: list[dict],
+    bitacora: pd.DataFrame | None = None,
+    hoy: date | None = None,
+) -> list[tuple[int, int]]:
+    hoy = hoy or date.today()
+    meses = {(hoy.year, hoy.month)}
+    for item in referencia or []:
+        try:
+            anio = int(item.get("anio") or 0)
+            mes = int(item.get("mes") or 0)
+        except (TypeError, ValueError):
+            continue
+        if anio and 1 <= mes <= 12:
+            meses.add((anio, mes))
+    base = bitacora if isinstance(bitacora, pd.DataFrame) else bitacora_con_fechas(cargar_bitacora())
+    if base is not None and not base.empty:
+        if "_fecha" not in base.columns:
+            base = bitacora_con_fechas(base)
+        for valor in base.get("_fecha", pd.Series(dtype=object)).tolist():
+            dia = _dia_calendario(valor)
+            if isinstance(dia, date):
+                meses.add((dia.year, dia.month))
+    return sorted(meses)
+
+
+def cuadrillas_referencia_calendario(referencia: list[dict]) -> list[str]:
+    nombres = []
+    vistos = set()
+    for calendario in referencia or []:
+        for fila in calendario.get("filas") or []:
+            nombre = str(fila.get("cuadrilla") or "").strip()
+            clave = clave_cuadrilla_oficial(nombre)
+            if nombre and clave and clave not in vistos:
+                nombres.append(nombre)
+                vistos.add(clave)
+    nombres.sort(key=orden_cuadrilla_oficial)
+    return nombres
+
+
+def dias_laborables_mes(anio: int, mes: int) -> list[dict]:
+    ultimo = calendar.monthrange(anio, mes)[1]
+    dias = []
+    semana_n = 0
+    semana_actual = None
+    for numero in range(1, ultimo + 1):
+        fecha = date(anio, mes, numero)
+        if fecha.weekday() >= 5:
+            continue
+        clave_semana = fecha.isocalendar()[:2]
+        if clave_semana != semana_actual:
+            semana_n += 1
+            semana_actual = clave_semana
+        dias.append(
+            {
+                "fecha": fecha,
+                "dia": numero,
+                "nombre": NOMBRES_DIA[fecha.weekday()],
+                "semana": f"SEMANA {semana_n}",
+            }
+        )
+    return dias
+
+
+def calendario_actividades_mes(
+    anio: int,
+    mes: int,
+    cuadrillas: list[str],
+    fichas: dict[tuple[str, date], str],
+    hoy: date | None = None,
+    fichas_titulares: dict[str, str] | None = None,
+) -> dict:
+    hoy = hoy or date.today()
+    dias = dias_laborables_mes(anio, mes)
+    semanas = []
+    for dia in dias:
+        if dia["semana"] not in semanas:
+            semanas.append(dia["semana"])
+    titulares = fichas_titulares or {}
+    filas = []
+    for cuadrilla in cuadrillas:
+        clave = clave_cuadrilla_oficial(cuadrilla)
+        respaldo = titulares.get(clave, "")
+        celdas = {}
+        for dia in dias:
+            fecha = dia["fecha"]
+            marca = (clave, fecha)
+            if marca in fichas:
+                celdas[fecha] = (
+                    fichas[marca]
+                    or ficha_titular_referencia(cuadrilla, respaldo)
+                    or "En campo"
+                )
+            elif fecha < hoy:
+                celdas[fecha] = "F/O"
+            else:
+                celdas[fecha] = ""
+        filas.append({"cuadrilla": cuadrilla, "celdas": celdas, "total": 0})
+    filas.sort(key=lambda fila: orden_cuadrilla_oficial(fila["cuadrilla"]))
+    return {
+        "titulo": f"CALENDARIO DE ASISTENCIA {NOMBRES_MES[mes - 1].upper()} {anio}",
+        "etiqueta": f"{NOMBRES_MES[mes - 1]} {anio}",
+        "anio": anio,
+        "mes": mes,
+        "semanas": semanas,
+        "dias": dias,
+        "filas": filas,
+    }
+
+
 def render_calendario_asistencia() -> None:
     st.markdown(_estilo_calendario_asistencia(), unsafe_allow_html=True)
     ruta = ruta_calendario_asistencia()
@@ -28502,23 +28728,40 @@ def render_calendario_asistencia() -> None:
     if not sync.get("ok") and sync.get("mensaje"):
         st.caption(sync["mensaje"])
     try:
-        calendarios = leer_calendarios_asistencia(ruta, os.path.getmtime(ruta))
+        referencia = leer_calendarios_asistencia(ruta, os.path.getmtime(ruta))
     except Exception as exc:
         st.error(f"No se pudo leer el calendario de asistencia: {exc}")
         return
-    calendarios = [aplicar_bitacora_a_calendario(item, jornadas) for item in calendarios]
-    if not calendarios:
+    cuadrillas = cuadrillas_referencia_calendario(referencia)
+    if not cuadrillas:
         st.info("El archivo no tiene una matriz de cuadrillas reconocible.")
         return
-    etiquetas = [item["etiqueta"] for item in calendarios]
+    bitacora = bitacora_con_fechas(cargar_bitacora())
+    meses = meses_calendario_actividades(referencia, bitacora)
+    etiquetas = [f"{NOMBRES_MES[mes_n - 1]} {anio}" for anio, mes_n in meses]
+    por_etiqueta = {
+        f"{NOMBRES_MES[mes_n - 1]} {anio}": (anio, mes_n) for anio, mes_n in meses
+    }
+    if etiquetas and st.session_state.get("cal_asist_mes") not in etiquetas:
+        st.session_state["cal_asist_mes"] = etiquetas[-1]
     col_mes, col_sem = st.columns(2)
     with col_mes:
         etiqueta = st.selectbox("Mes", etiquetas, key="cal_asist_mes")
-    calendario = next(item for item in calendarios if item["etiqueta"] == etiqueta)
+    anio_sel, mes_sel = por_etiqueta.get(etiqueta, meses[-1])
+    calendario = calendario_actividades_mes(
+        anio_sel,
+        mes_sel,
+        cuadrillas,
+        fichas_intervencion_calendario(bitacora),
+        fichas_titulares=fichas_titulares_referencia_calendario(referencia),
+    )
+    opciones_semana = ["Todas las semanas", *calendario["semanas"]]
+    if st.session_state.get("cal_asist_semana") not in opciones_semana:
+        st.session_state["cal_asist_semana"] = "Todas las semanas"
     with col_sem:
         semana = st.selectbox(
             "Semana",
-            ["Todas las semanas", *calendario["semanas"]],
+            opciones_semana,
             key="cal_asist_semana",
         )
     dias = [dia for dia in calendario["dias"] if semana == "Todas las semanas" or dia["semana"] == semana]
