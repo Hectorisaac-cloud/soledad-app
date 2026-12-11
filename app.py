@@ -31440,6 +31440,7 @@ def _normalizar_actividad_conciliacion(
         "tipo": tipo or actividad,
         "nro": nro,
         "fecha": cuando.isoformat(),
+        "ubicacion_programa": _texto_actividad(fila.get("ubicacion_programa") or ubicacion),
     }
     if _es_slot_infraestructura(slot):
         item["especialidad"] = _especialidad_infraestructura_fila({**fila, **item})
@@ -31563,6 +31564,523 @@ def _actividades_historial_mes_entrada(mes_clave: str, anio: int, mes: int) -> t
     return actividades, avisos
 
 
+_RUIDO_CRUCE_ACTIVIDAD = {
+    "DE", "DEL", "LA", "EL", "LOS", "LAS", "UN", "UNA", "Y", "O", "EN", "POR", "PARA", "CON",
+    "AL", "SE", "SU", "SUS",
+    "MANTENIMIENTO", "MTTO", "MANTTO", "MANT", "INSPECCION", "REVISION", "LIMPIEZA",
+    "SISTEMA", "SISTEMAS", "EQUIPO", "EQUIPOS",
+}
+_CONCEPTO_ACTIVIDAD = {
+    "TIERRA": "TIERRA",
+    "FISICA": "TIERRA",
+    "FISICAS": "TIERRA",
+    "RESISTIVIDAD": "TIERRA",
+    "VARILLA": "TIERRA",
+    "ILUMINACION": "LUZ",
+    "LUMINARIA": "LUZ",
+    "LUMINARIAS": "LUZ",
+    "ALUMBRADO": "LUZ",
+    "TABLERO": "TABLERO",
+    "TABLEROS": "TABLERO",
+    "CONEXIONES": "CONEXIONES",
+    "AISLAMIENTO": "AISLAMIENTO",
+    "AISLADORES": "AISLAMIENTO",
+    "CALIBRACION": "CALIBRACION",
+    "INDICADOR": "INDICADOR",
+    "TRANSMISOR": "TRANSMISOR",
+    "TRANSMISORES": "TRANSMISOR",
+    "PRESION": "PRESION",
+    "TEMPERATURA": "TEMPERATURA",
+    "VALVULA": "VALVULA",
+    "SEGURIDAD": "SEGURIDAD",
+    "NIVEL": "NIVEL",
+    "CONTROLADOR": "CONTROL",
+    "INSTRUMENTACION": "INSTRUMENTO",
+    "INSTRUMENTO": "INSTRUMENTO",
+    "INSTRUMENTOS": "INSTRUMENTO",
+    "MEDICION": "MEDICION",
+    "FLUJO": "FLUJO",
+    "ARRANQUE": "ARRANQUE",
+    "CABLE": "CABLE",
+    "CABLES": "CABLE",
+    "TERMINALES": "TERMINALES",
+    "CLEMAS": "TERMINALES",
+}
+_PREFIJO_SITIO_PROGRAMA = (
+    ("BSMODIV", "MOD IV"),
+    ("BSSOL1", "BSI"),
+    ("BSSN", "BSNI"),
+    ("BSMD1", "MOD I"),
+    ("ECSOLII", "ECSII"),
+    ("MODIV", "MOD IV"),
+    ("MDIV", "MOD IV"),
+    ("MODIII", "MOD III"),
+    ("MDIII", "MOD III"),
+    ("MODII", "MOD II"),
+    ("MDII", "MOD II"),
+    ("MODI", "MOD I"),
+    ("MDI", "MOD I"),
+)
+_RE_TAG_EQUIPO_CONCILIACION = re.compile(r"\b([A-Z]{1,6})\s*-?\s*(\d{1,4}[A-Z]?)\b")
+_FAMILIAS_TAG_CONCILIACION = {
+    "PI", "PSV", "PCV", "LCV", "LC", "LG", "TF", "AP", "LUM", "TI", "TT", "PT", "FE", "FQI", "FIT",
+}
+_SITIOS_NORTE_CONCILIACION = {"BSNI", "MOD I", "MOD II", "MOD III", "MOD IV", "ECSN"}
+
+
+def _tokens_cruce_actividad(texto: str) -> set[str]:
+    plano = re.sub(r"[^A-Z0-9]+", " ", _sin_acentos(str(texto or "")).upper())
+    salida = set()
+    for token in plano.split():
+        if len(token) < 3 or token in _RUIDO_CRUCE_ACTIVIDAD:
+            continue
+        salida.add(_CONCEPTO_ACTIVIDAD.get(token, token))
+    return salida
+
+
+def _grupos_concepto_actividad(texto: str) -> set[str]:
+    plano = _sin_acentos(str(texto or "")).upper()
+    tokens = _tokens_cruce_actividad(texto)
+    grupos = set()
+    if "TIERRA" in tokens or "TIERRA" in plano or "RESISTIVIDAD" in plano or "POZOS DE VISITA" in plano:
+        grupos.add("TIERRA")
+    if "LUZ" in tokens:
+        grupos.add("LUZ")
+    if "TABLERO" in tokens:
+        grupos.add("TABLERO")
+    if "BOMBA" in tokens or "BOMBA" in plano:
+        grupos.add("BOMBA")
+    if re.search(r"\bMOTOR\b", plano):
+        grupos.add("MOTOR")
+    if "NIVEL" in tokens:
+        grupos.add("NIVEL")
+    if "FLUJO" in tokens or "FITTING" in plano or "MEDICION" in tokens:
+        grupos.add("FLUJO")
+    if "APARTARRAY" in plano:
+        grupos.add("APARTARRAYOS")
+    if "INDICADOR" in tokens or "PRESION" in tokens:
+        grupos.add("PRESION")
+    if "VALVULA" in tokens or "VALVULA" in plano:
+        grupos.add("VALVULA")
+    if "AIRE" in plano and "ACONDICION" in plano:
+        grupos.add("AIRE")
+    return grupos
+
+
+def _cobertura_tokens_actividad(programa: set[str], registro: set[str]) -> float:
+    if not programa or not registro:
+        return 0.0
+    comun = programa & registro
+    if not comun:
+        return 0.0
+    return len(comun) / max(1, min(len(programa), len(registro)))
+
+
+def _similitud_actividad_conciliacion(actividad: dict, registro: dict) -> float:
+    """Compara la actividad oficial, ya sin acentos, con el mantenimiento programado."""
+    programa = " ".join(
+        str(actividad.get(clave) or "")
+        for clave in ("actividad", "tipo", "equipo", "codigo")
+    )
+    tokens_prog = _tokens_cruce_actividad(programa)
+    oficial = " ".join(
+        parte
+        for parte in (str(registro.get("tipo") or ""), str(registro.get("corta") or ""))
+        if parte.strip()
+    )
+    tokens_oficial = _tokens_cruce_actividad(oficial)
+    tokens_desc = _tokens_cruce_actividad(str(registro.get("descripcion") or ""))
+    puntaje_oficial = _cobertura_tokens_actividad(tokens_prog, tokens_oficial)
+    puntaje_desc = _cobertura_tokens_actividad(tokens_prog, tokens_desc)
+    if tokens_oficial:
+        return max(puntaje_oficial, puntaje_desc * 0.9)
+    return puntaje_desc
+
+
+def _tags_identidad_programa(actividad: dict) -> set[str]:
+    tags = _tags_equipo_conciliacion(str(actividad.get("codigo") or ""))
+    if tags:
+        return tags
+    return _tags_equipo_conciliacion(str(actividad.get("equipo") or ""))
+
+
+def _tags_equipo_conciliacion(*textos: str) -> set[str]:
+    tags = set()
+    for texto in textos:
+        plano = _sin_acentos(str(texto or "")).upper()
+        for prefijo, numero in _RE_TAG_EQUIPO_CONCILIACION.findall(plano):
+            if prefijo in {"OT"}:
+                continue
+            compacto = numero.lstrip("0") or numero
+            tags.add(f"{prefijo}{compacto}")
+    return tags
+
+
+def _sitio_conciliacion(*textos: str) -> str:
+    unidos = " ".join(str(texto or "") for texto in textos if str(texto or "").strip())
+    if not unidos:
+        return ""
+    try:
+        sitio = sitios_operativos.clave_sitio(unidos)
+    except Exception:
+        sitio = ""
+    if sitio:
+        return sitio
+    plano = _sin_acentos(unidos).upper()
+    compacto = re.sub(r"[^A-Z0-9]", "", plano)
+    for prefijo, nombre in _PREFIJO_SITIO_PROGRAMA:
+        if prefijo in compacto:
+            return nombre
+    return ""
+
+
+def _texto_lugar_registro(registro: dict) -> str:
+    return " ".join(
+        str(registro.get(clave) or "")
+        for clave in ("pozo", "ubicacion", "sector", "equipo", "equipo_ubicacion", "descripcion")
+    )
+
+
+def _zona_registro_conciliacion(registro: dict) -> str:
+    textos = _texto_lugar_registro(registro)
+    try:
+        ficha = ficha_infraestructura(str(registro.get("pozo") or registro.get("ubicacion") or ""))
+    except Exception:
+        ficha = None
+    if isinstance(ficha, dict):
+        if ficha.get("zona_id") == "infra-norte":
+            return "NORTE"
+        if ficha.get("zona_id") == "infra-sur":
+            return "SUR"
+    try:
+        zona = clasificacion_ns_de_ubicacion(
+            {
+                "id": str(registro.get("pozo") or ""),
+                "nombre": str(registro.get("pozo") or registro.get("ubicacion") or ""),
+            }
+        )
+    except Exception:
+        zona = ""
+    if zona in {"NORTE", "SUR"}:
+        return zona
+    sitio = _sitio_conciliacion(
+        str(registro.get("ubicacion") or ""),
+        str(registro.get("pozo") or ""),
+        str(registro.get("sector") or ""),
+        str(registro.get("equipo_ubicacion") or ""),
+    )
+    if sitio in _SITIOS_NORTE_CONCILIACION:
+        return "NORTE"
+    plano = _sin_acentos(textos).upper()
+    if "NORTE" in plano or re.search(r"\bNTE\b", plano):
+        return "NORTE"
+    if re.search(r"\bSUR\b", plano):
+        return "SUR"
+    return ""
+
+
+def _zona_programa_conciliacion(actividad: dict) -> str:
+    slot = str(actividad.get("slot") or "")
+    origen = _sin_acentos(str(actividad.get("origen") or "")).casefold()
+    if (
+        slot in {"electricos__zona_norte", "infraestructura__norte", "ubm_norte"}
+        or origen.endswith("norte")
+        or "infraestructura norte" in origen
+    ):
+        return "NORTE"
+    if (
+        slot in {"electricos__zona_sur", "infraestructura__sur", "ubm_sur"}
+        or origen.endswith("sur")
+        or "infraestructura sur" in origen
+    ):
+        return "SUR"
+    return ""
+
+
+def _relacion_infraestructura_conciliacion(actividad: dict, registro: dict) -> bool:
+    """Relaciona el punto de infraestructura del programa con el código capturado en campo."""
+    lugar = str(registro.get("ubicacion") or registro.get("pozo") or registro.get("equipo_ubicacion") or "")
+    try:
+        ficha = ficha_infraestructura(lugar) if lugar.strip() else None
+    except Exception:
+        ficha = None
+    if not isinstance(ficha, dict):
+        return False
+    claves_reg = {
+        clave_pozo_plana(str(ficha.get("id") or "")),
+        clave_pozo_plana(str(ficha.get("nombre") or "")),
+    }
+    alias = _alias_infraestructura(str(ficha.get("id") or ficha.get("nombre") or ""))
+    if alias:
+        claves_reg.add(clave_pozo_plana(alias))
+    claves_reg = {clave for clave in claves_reg if clave}
+    texto_programa = " ".join(
+        str(actividad.get(clave) or "")
+        for clave in ("codigo", "equipo", "ubicacion_programa")
+    )
+    compacto = clave_pozo_plana(texto_programa)
+    claves_prog = set()
+    for alias_seg, codigo in sorted(_ALIAS_SEG_INFRA.items(), key=lambda item: -len(item[0])):
+        if alias_seg and alias_seg in compacto:
+            claves_prog.add(clave_pozo_plana(codigo))
+            corto = _alias_infraestructura(codigo)
+            if corto:
+                claves_prog.add(clave_pozo_plana(corto))
+            break
+    if claves_prog & claves_reg:
+        return True
+    return any(len(clave) >= 5 and clave in compacto for clave in claves_reg)
+
+
+def _puntaje_ubicacion_conciliacion(
+    actividad: dict,
+    registro: dict,
+    perfil: dict,
+    perfil_bitacora: dict,
+    calidad_equipo: str,
+) -> tuple[int, bool]:
+    lugar = _texto_lugar_registro(registro)
+    tags_prog = _tags_identidad_programa(actividad)
+    tags_reg = _tags_equipo_conciliacion(lugar, str(registro.get("descripcion") or ""))
+    tag_exacto = bool(tags_prog & tags_reg)
+    sitio_prog = _sitio_conciliacion(
+        str(actividad.get("codigo") or ""),
+        str(actividad.get("equipo") or ""),
+        str(actividad.get("origen") or ""),
+        str(actividad.get("ubicacion_programa") or ""),
+    )
+    sitio_reg = _sitio_conciliacion(
+        str(registro.get("ubicacion") or ""),
+        str(registro.get("pozo") or ""),
+        str(registro.get("sector") or ""),
+        str(registro.get("equipo_ubicacion") or ""),
+        str(registro.get("equipo") or ""),
+    )
+    mismo_sitio = bool(sitio_prog and sitio_reg and sitio_prog == sitio_reg)
+    codigo = clave_pozo_plana(str(actividad.get("codigo") or ""))
+    lugar_plano = clave_pozo_plana(lugar)
+    codigo_en_lugar = bool(codigo and len(codigo) >= 4 and codigo in lugar_plano)
+    infra_prog = set(re.findall(r"[A-Z0-9]*IQSIN\d+", clave_pozo_plana(
+        " ".join(
+            str(actividad.get(clave) or "")
+            for clave in ("codigo", "equipo", "actividad", "ubicacion_programa")
+        )
+    )))
+    infra_reg = set(re.findall(r"[A-Z0-9]*IQSIN\d+", lugar_plano))
+    infra_igual = bool(infra_prog and infra_reg and (infra_prog & infra_reg or any(
+        any(codigo_infra.endswith(otro) or otro.endswith(codigo_infra) for otro in infra_reg)
+        for codigo_infra in infra_prog
+    )))
+    puntos = 0
+    fuerte = False
+    if tag_exacto:
+        puntos += 28
+        fuerte = True
+    if codigo_en_lugar:
+        puntos += 24
+        fuerte = True
+    if infra_igual or _relacion_infraestructura_conciliacion(actividad, registro):
+        puntos += 24
+        fuerte = True
+    if mismo_sitio:
+        puntos += 22
+        fuerte = True
+    if calidad_equipo == "exacta":
+        puntos += 20
+        fuerte = True
+    elif calidad_equipo == "parcial":
+        puntos += 8
+    if not tag_exacto:
+        familias_prog = {
+            re.match(r"[A-Z]+", tag).group(0)
+            for tag in tags_prog
+            if re.match(r"[A-Z]+", tag) and re.match(r"[A-Z]+", tag).group(0) in _FAMILIAS_TAG_CONCILIACION
+        }
+        familias_reg = {
+            re.match(r"[A-Z]+", tag).group(0)
+            for tag in tags_reg
+            if re.match(r"[A-Z]+", tag) and re.match(r"[A-Z]+", tag).group(0) in _FAMILIAS_TAG_CONCILIACION
+        }
+        if familias_prog & familias_reg and (mismo_sitio or calidad_equipo):
+            puntos += 6
+    zona_prog = _zona_programa_conciliacion(actividad)
+    zona_reg = str(registro.get("zona_ns") or "")
+    if zona_prog and zona_reg:
+        if zona_prog == zona_reg:
+            puntos += 10
+        else:
+            puntos -= 8
+    return puntos, fuerte
+
+
+def _afinidad_cuadrilla_conciliacion(actividad: dict, registro: dict) -> int:
+    especialidad = _especialidad_conciliacion(actividad)
+    grupo = grupo_actividades_cuadrilla(str(registro.get("cuadrilla") or ""))
+    if especialidad == "electricos":
+        if grupo == "ELECTRICO":
+            return 30
+        return 4 if not grupo else -14
+    if especialidad == "instrumentos":
+        if grupo == "INSTRUMENTOS":
+            return 30
+        return 4 if not grupo else -14
+    if especialidad == "ubm":
+        if grupo in {"MECANICOS", "MONTAJE", "SOLDADURA"}:
+            return 22
+        return 4 if not grupo else -8
+    return 6
+
+
+def _candidato_conciliacion(
+    actividad: dict,
+    registro: dict,
+    equivalencias: dict[str, set[str]] | None = None,
+) -> dict | None:
+    cuando = _dia_conciliacion(actividad.get("fecha"))
+    fecha = registro.get("fecha")
+    if cuando is None or not isinstance(fecha, date):
+        return None
+    delta = abs((fecha - cuando).days)
+    mismo_mes = fecha.year == cuando.year and fecha.month == cuando.month
+    if delta > _DIAS_PROXIMIDAD_CONCILIACION and not mismo_mes:
+        return None
+    if delta == 0:
+        puntos_fecha = 20
+    elif delta <= 3:
+        puntos_fecha = 16
+    elif delta <= 7:
+        puntos_fecha = 12
+    elif delta <= _DIAS_PROXIMIDAD_CONCILIACION:
+        puntos_fecha = 8
+    elif mismo_mes:
+        puntos_fecha = 5
+    else:
+        return None
+    perfil = _perfil_equipo_conciliacion(
+        str(actividad.get("codigo") or ""),
+        str(actividad.get("equipo") or ""),
+        equivalencias=equivalencias,
+    )
+    perfil_bitacora = registro.get("perfil") if isinstance(registro.get("perfil"), dict) else {}
+    calidad_equipo = _calidad_cruce_equipo(perfil, perfil_bitacora)
+    legado = (
+        bool(calidad_equipo)
+        and _tipo_conciliacion_coincide(actividad, registro)
+        and delta <= _DIAS_PROXIMIDAD_CONCILIACION
+        and bool(perfil.get("canon") or perfil.get("numeros"))
+    )
+    lugar_registro = _texto_lugar_registro(registro)
+    tags_prog = _tags_identidad_programa(actividad)
+    tags_reg = _tags_equipo_conciliacion(lugar_registro, str(registro.get("descripcion") or ""))
+    tag_exacto = bool(tags_prog & tags_reg)
+    sitio_prog = _sitio_conciliacion(
+        str(actividad.get("codigo") or ""),
+        str(actividad.get("equipo") or ""),
+        str(actividad.get("origen") or ""),
+        str(actividad.get("ubicacion_programa") or ""),
+    )
+    sitio_reg = _sitio_conciliacion(
+        str(registro.get("ubicacion") or ""),
+        str(registro.get("pozo") or ""),
+        str(registro.get("sector") or ""),
+        str(registro.get("equipo_ubicacion") or ""),
+        str(registro.get("equipo") or ""),
+    )
+    codigo_plano = clave_pozo_plana(str(actividad.get("codigo") or ""))
+    codigo_en_lugar = bool(codigo_plano and len(codigo_plano) >= 4 and codigo_plano in clave_pozo_plana(lugar_registro))
+    if (
+        sitio_prog
+        and sitio_reg
+        and sitio_prog != sitio_reg
+        and calidad_equipo != "exacta"
+    ):
+        return None
+    familias_identidad = _FAMILIAS_TAG_CONCILIACION | {
+        "PSL", "LSL", "PR", "FQIT", "VPV", "BZ", "BP", "MCI", "AP", "BE", "LUM", "PCV", "PSV",
+    }
+    tags_reg_identidad = {
+        tag
+        for tag in tags_reg
+        if re.match(r"[A-Z]+", tag) and re.match(r"[A-Z]+", tag).group(0) in familias_identidad
+    }
+    if tags_prog and tags_reg_identidad and not (tags_prog & tags_reg_identidad) and not legado and calidad_equipo != "exacta":
+        return None
+    grupo_registro = grupo_actividades_cuadrilla(str(registro.get("cuadrilla") or ""))
+    especialidad_actividad = _especialidad_conciliacion(actividad)
+    misma_cuadrilla = (
+        (especialidad_actividad == "electricos" and grupo_registro == "ELECTRICO")
+        or (especialidad_actividad == "instrumentos" and grupo_registro == "INSTRUMENTOS")
+        or (especialidad_actividad == "ubm" and grupo_registro in {"MECANICOS", "MONTAJE", "SOLDADURA"})
+    )
+    if grupo_registro and not misma_cuadrilla and not tag_exacto and not codigo_en_lugar and not legado:
+        return None
+    texto_programa = " ".join(
+        str(actividad.get(clave) or "")
+        for clave in ("codigo", "equipo", "actividad", "tipo")
+    )
+    texto_registro = " ".join(
+        str(registro.get(clave) or "")
+        for clave in ("tipo", "corta", "descripcion")
+    )
+    grupos_prog = _grupos_concepto_actividad(texto_programa)
+    grupos_reg = _grupos_concepto_actividad(texto_registro)
+    exclusivos = {"TIERRA", "LUZ", "TABLERO", "APARTARRAYOS", "AIRE"}
+    if not tag_exacto and not codigo_en_lugar and not legado:
+        conceptos_registro = grupos_reg & exclusivos
+        if conceptos_registro and not (conceptos_registro & grupos_prog):
+            return None
+        conceptos_programa = grupos_prog & exclusivos
+        if conceptos_programa and grupos_reg and not (conceptos_programa & grupos_reg) and not (grupos_prog & grupos_reg):
+            return None
+    similitud = _similitud_actividad_conciliacion(actividad, registro)
+    puntos_actividad = int(round(similitud * 40))
+    puntos_cuadrilla = _afinidad_cuadrilla_conciliacion(actividad, registro)
+    puntos_lugar, lugar_fuerte = _puntaje_ubicacion_conciliacion(
+        actividad,
+        registro,
+        perfil,
+        perfil_bitacora,
+        calidad_equipo,
+    )
+    if delta > _DIAS_PROXIMIDAD_CONCILIACION and not lugar_fuerte:
+        return None
+    especialidad = _especialidad_conciliacion(actividad)
+    grupo = grupo_actividades_cuadrilla(str(registro.get("cuadrilla") or ""))
+    misma = (
+        (especialidad == "electricos" and grupo == "ELECTRICO")
+        or (especialidad == "instrumentos" and grupo == "INSTRUMENTOS")
+        or (especialidad == "ubm" and grupo in {"MECANICOS", "MONTAJE", "SOLDADURA"})
+    )
+    total = puntos_actividad + puntos_cuadrilla + puntos_lugar + puntos_fecha
+    umbral = 48 if misma else 64
+    acepta = legado or (
+        total >= umbral
+        and similitud >= 0.22
+        and lugar_fuerte
+    )
+    if not acepta:
+        return None
+    comun = (perfil.get("canon") or set()) & (perfil_bitacora.get("canon") or set())
+    calidad = "exacta" if calidad_equipo == "exacta" or (lugar_fuerte and similitud >= 0.35) else "parcial"
+    return {
+        "id": registro["id"],
+        "delta": delta,
+        "fecha": fecha.isoformat(),
+        "rango": -total,
+        "puntaje": total,
+        "calidad": calidad if not legado else (calidad_equipo or calidad),
+        "canon": min(comun, key=len) if comun else "",
+        "resumen": _resumen_bitacora_conciliacion(registro),
+        "nota_codigo": _nota_codigo_conciliacion(
+            actividad,
+            perfil,
+            perfil_bitacora,
+            calidad_equipo,
+        ) if calidad_equipo else "",
+        "registro": registro,
+    }
+
+
 def _registros_bitacora_conciliacion(anio: int, mes: int) -> list[dict]:
     inicio = date(anio, mes, 1) - timedelta(days=_DIAS_PROXIMIDAD_CONCILIACION)
     fin = date(anio, mes, calendar.monthrange(anio, mes)[1]) + timedelta(days=_DIAS_PROXIMIDAD_CONCILIACION)
@@ -31586,33 +32104,35 @@ def _registros_bitacora_conciliacion(anio: int, mes: int) -> list[dict]:
             fila.get("SECTOR"),
         ]
         perfil = _perfil_equipo_conciliacion(*[str(texto or "") for texto in textos], equivalencias=equivalencias)
-        if not perfil["canon"] and not perfil["numeros"]:
-            continue
         identificador = id_registro_fila(fila)
         if identificador in vistos:
             continue
         vistos.add(identificador)
         secuencia = numero_secuencia_actividad(fila.get("SECUENCIA"))
-        registros.append(
-            {
-                "id": identificador,
-                "fecha": dia,
-                "perfil": perfil,
-                "tipo": _texto_actividad(fila.get("TIPO DE ACTIVIDAD")),
-                "corta": _texto_actividad(fila.get("ACTIVIDAD CORTA")),
-                "pozo": _texto_actividad(
-                    fila.get("POZO") or fila.get("UBICACIÓN") or fila.get("EQUIPO/UBICACIÓN") or fila.get("EQUIPO")
-                ),
-                "cuadrilla": etiqueta_cuadrilla_historial(str(fila.get("CUADRILLA") or "")),
-                "mecanico": _texto_actividad(
-                    fila.get("MECANICO EN TURNO") or fila.get("MECANICO TITULAR") or fila.get("PERSONAL")
-                ),
-                "descripcion": _texto_actividad(
-                    fila.get("DESCRIPCIÓN DE LA ACTIVIDAD") or fila.get("DESCRIPCION DE LA ACTIVIDAD")
-                ),
-                "secuencia": secuencia,
-            }
-        )
+        registro = {
+            "id": identificador,
+            "fecha": dia,
+            "perfil": perfil,
+            "tipo": _texto_actividad(fila.get("TIPO DE ACTIVIDAD")),
+            "corta": _texto_actividad(fila.get("ACTIVIDAD CORTA")),
+            "pozo": _texto_actividad(
+                fila.get("POZO") or fila.get("UBICACIÓN") or fila.get("EQUIPO/UBICACIÓN") or fila.get("EQUIPO")
+            ),
+            "ubicacion": _texto_actividad(fila.get("UBICACIÓN") or fila.get("UBICACION")),
+            "sector": _texto_actividad(fila.get("SECTOR")),
+            "equipo": _texto_actividad(fila.get("EQUIPO")),
+            "equipo_ubicacion": _texto_actividad(fila.get("EQUIPO/UBICACIÓN") or fila.get("EQUIPO/UBICACION")),
+            "cuadrilla": etiqueta_cuadrilla_historial(str(fila.get("CUADRILLA") or "")),
+            "mecanico": _texto_actividad(
+                fila.get("MECANICO EN TURNO") or fila.get("MECANICO TITULAR") or fila.get("PERSONAL")
+            ),
+            "descripcion": _texto_actividad(
+                fila.get("DESCRIPCIÓN DE LA ACTIVIDAD") or fila.get("DESCRIPCION DE LA ACTIVIDAD")
+            ),
+            "secuencia": secuencia,
+        }
+        registro["zona_ns"] = _zona_registro_conciliacion(registro)
+        registros.append(registro)
     return registros
 
 
@@ -31758,7 +32278,7 @@ def _cruzar_conciliacion_programados(
     registros: list[dict],
     confirmados: dict,
 ) -> list[dict]:
-    """Homologa el código maestro con el de Soledad y deja visible el cruce parcial."""
+    """Cruza el programa con la bitácora por cuadrilla, actividad oficial, ubicación y fecha."""
     por_bitacora = {registro["id"]: registro for registro in registros}
     reservados = {
         str(guardado.get("bitacora_id"))
@@ -31778,42 +32298,18 @@ def _cruzar_conciliacion_programados(
                 for valor in (guardado.get("descartados") or [])
                 if str(valor or "").strip()
             }
-        cuando = _dia_conciliacion(actividad.get("fecha"))
-        perfil = _perfil_equipo_conciliacion(
-            str(actividad.get("codigo") or ""),
-            str(actividad.get("equipo") or ""),
-            equivalencias=equivalencias,
-        )
-        if cuando is None or (not perfil["canon"] and not perfil["numeros"]):
+        if _dia_conciliacion(actividad.get("fecha")) is None:
             continue
         hallados = []
         for registro in registros:
             if registro["id"] in reservados or registro["id"] in descartados:
                 continue
-            perfil_bitacora = registro.get("perfil") if isinstance(registro.get("perfil"), dict) else {}
-            calidad = _calidad_cruce_equipo(perfil, perfil_bitacora)
-            if not calidad or not _tipo_conciliacion_coincide(actividad, registro):
-                continue
-            delta = abs((registro["fecha"] - cuando).days)
-            if delta > _DIAS_PROXIMIDAD_CONCILIACION:
-                continue
-            comun = (perfil.get("canon") or set()) & (perfil_bitacora.get("canon") or set())
-            hallados.append(
-                {
-                    "id": registro["id"],
-                    "delta": delta,
-                    "fecha": registro["fecha"].isoformat(),
-                    "rango": _rango_cruce_equipo(perfil, perfil_bitacora, calidad),
-                    "calidad": calidad,
-                    "canon": min(comun, key=len) if comun else "",
-                    "resumen": _resumen_bitacora_conciliacion(registro),
-                    "nota_codigo": _nota_codigo_conciliacion(actividad, perfil, perfil_bitacora, calidad),
-                    "registro": registro,
-                }
-            )
+            candidato = _candidato_conciliacion(actividad, registro, equivalencias)
+            if candidato:
+                hallados.append(candidato)
         hallados.sort(key=lambda item: (item["rango"], item["delta"], item["fecha"], item["id"]))
         if hallados:
-            candidatos[actividad["id"]] = hallados
+            candidatos[actividad["id"]] = hallados[:6]
     salida = []
     for actividad in actividades:
         cuando = _dia_conciliacion(actividad.get("fecha"))
