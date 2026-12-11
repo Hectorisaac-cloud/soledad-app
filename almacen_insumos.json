@@ -215,6 +215,15 @@
       "tipo": "Consumible",
       "precargado": false,
       "activo": true
+    },
+    {
+      "id": "banda-para-alternador-de-motor-arrow-modelo-a54-arrow",
+      "nombre": "BANDA PARA ALTERNADOR DE MOTOR ARROW MODELO A54 ARROW",
+      "unidad": "Pzas",
+      "columna_excel": "",
+      "tipo": "Consumible",
+      "precargado": false,
+      "activo": true
     }
   ],
   "movimientos": [
