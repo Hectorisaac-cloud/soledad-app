@@ -30205,6 +30205,9 @@ def _zona_electricos_entrada(ubicacion: str) -> str:
 
 
 def _slot_carga_electricos(ubicacion: str) -> str:
+    infraestructura = _slot_infraestructura_entrada(ubicacion)
+    if infraestructura:
+        return infraestructura
     zona = _zona_electricos_entrada(ubicacion)
     if zona:
         return _SLOT_ZONA_ELECTRICOS[zona.casefold()]
@@ -30216,8 +30219,10 @@ def _opciones_carga_electricos(ubicaciones: list[str]) -> list[str]:
         nombre
         for nombre in ubicaciones
         if _zona_electricos_entrada(nombre) not in _ZONAS_ELECTRICOS_ENTRADA
+        and not _slot_infraestructura_entrada(nombre)
     ]
-    return [*_ZONAS_ELECTRICOS_ENTRADA, *resto]
+    infraestructura = [nombre for nombre, _slot in _opciones_infraestructura_entrada()]
+    return [*_ZONAS_ELECTRICOS_ENTRADA, *infraestructura, *resto]
 
 
 def _etiqueta_opcion_electricos(ubicacion: str) -> str:
@@ -31054,6 +31059,15 @@ def _resumen_zonas_electricos_entrada(mes_clave: str) -> None:
     st.caption("Zonas · " + " · ".join(partes))
 
 
+def _resumen_infraestructura_entrada(mes_clave: str) -> None:
+    partes = []
+    for nombre, slot in _opciones_infraestructura_entrada():
+        archivos = _archivos_slot_entrada(mes_clave, slot)
+        partes.append(f"{nombre}: {'Cargado' if archivos else 'Pendiente'}")
+    if partes:
+        st.caption(" · ".join(partes))
+
+
 def _tarjeta_programa_electricos(
     mes_clave: str,
     anio: int,
@@ -31064,7 +31078,10 @@ def _tarjeta_programa_electricos(
             '<p class="entrada-tarjeta-titulo">ELÉCTRICOS</p>',
             unsafe_allow_html=True,
         )
-        st.caption("Programa de mantenimiento eléctrico por zona o por instalación.")
+        st.caption(
+            "Programa de mantenimiento eléctrico por zona, por instalación "
+            "o por ubicación de infraestructura."
+        )
         ubicaciones = _ubicaciones_instalaciones_entrada()
         opciones = _opciones_carga_electricos(ubicaciones)
         clave_sel = f"entrada_ubicacion_electricos_{mes_clave}"
@@ -31077,61 +31094,30 @@ def _tarjeta_programa_electricos(
             format_func=_etiqueta_opcion_electricos,
         )
         zona = _zona_electricos_entrada(ubicacion)
-        etiqueta = f"ELÉCTRICOS · {zona}" if zona else f"Programa eléctrico · {ubicacion}"
+        infraestructura = _slot_infraestructura_entrada(ubicacion)
+        if infraestructura:
+            etiqueta = ubicacion
+            lugar = ubicacion
+        elif zona:
+            etiqueta = f"ELÉCTRICOS · {zona}"
+            lugar = zona
+        else:
+            etiqueta = f"Programa eléctrico · {ubicacion}"
+            lugar = ubicacion
         _panel_carga_entrada(
             _slot_carga_electricos(ubicacion),
             etiqueta,
             mes_clave,
             anio,
             mes,
-            ubicacion=zona or ubicacion,
+            ubicacion=lugar,
         )
         _resumen_zonas_electricos_entrada(mes_clave)
+        _resumen_infraestructura_entrada(mes_clave)
         if ubicaciones:
             _resumen_instalaciones_entrada(mes_clave, "electricos", ubicaciones)
         else:
             st.info("No hay instalaciones registradas en INS Instalaciones y baterías.")
-
-
-def _tarjeta_programa_infraestructura(mes_clave: str, anio: int, mes: int) -> None:
-    with st.container(border=True):
-        st.markdown(
-            '<p class="entrada-tarjeta-titulo">INFRAESTRUCTURA</p>',
-            unsafe_allow_html=True,
-        )
-        st.caption(
-            "Ubicaciones del catálogo de campo: NTE Infraestructura Norte y SUR Infraestructura Sur. "
-            "Cada una se elige por su nombre y guarda su propio programa del mes, "
-            "separado de Zona · NORTE, Zona · SUR y de las instalaciones."
-        )
-        opciones = _opciones_infraestructura_entrada()
-        if not opciones:
-            st.info("No están las ubicaciones de infraestructura del catálogo de campo.")
-            return
-        nombres = [nombre for nombre, _slot in opciones]
-        clave_sel = f"entrada_infraestructura_{mes_clave}"
-        if st.session_state.get(clave_sel) not in nombres:
-            st.session_state[clave_sel] = nombres[0]
-        bloque = st.radio(
-            "Selecciona la ubicación de infraestructura",
-            nombres,
-            key=clave_sel,
-            horizontal=True,
-        )
-        slot = _slot_infraestructura_entrada(bloque)
-        _panel_carga_entrada(
-            slot,
-            bloque,
-            mes_clave,
-            anio,
-            mes,
-            ubicacion=bloque,
-        )
-        partes = []
-        for nombre, slot_nombre in opciones:
-            archivos = _archivos_slot_entrada(mes_clave, slot_nombre)
-            partes.append(f"{nombre}: {'Cargado' if archivos else 'Pendiente'}")
-        st.caption(" · ".join(partes))
 
 
 def _tarjeta_programa_por_instalacion(
@@ -33032,9 +33018,8 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
         f"Mes seleccionado: {etiqueta_mes(mes_clave)}. "
         "Cada programa se guarda por separado. En eléctricos, cada zona e instalación conserva el suyo. "
         "En instrumentos, cada instalación conserva el suyo. "
-        "Zona · NORTE y Zona · SUR son la carga eléctrica por zona. "
-        "NTE Infraestructura Norte y SUR Infraestructura Sur son ubicaciones del catálogo "
-        "y conservan su propio archivo."
+        "En ELÉCTRICOS, Zona · NORTE, Zona · SUR, las instalaciones, "
+        "NTE Infraestructura Norte y SUR Infraestructura Sur conservan cada una su archivo."
     )
     arriba = st.columns(3)
     abajo = st.columns(2)
@@ -33075,7 +33060,6 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
                     jornada.year,
                     jornada.month,
                 )
-    _tarjeta_programa_infraestructura(mes_clave, jornada.year, jornada.month)
     cruce, avisos = _cruce_verificacion(mes_clave, jornada.year, jornada.month)
     with abajo[0]:
         render_tarjeta_seguimiento(cruce, mes_clave)
