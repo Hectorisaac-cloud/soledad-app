@@ -133,6 +133,20 @@
       ],
       "ubicacion": "NORTE",
       "especialidad": "electricos"
+    },
+    "electricos__zona_sur": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Electrico 2026 (Sur).xlsx",
+          "ruta": "database/entrada_datos/2026/12/electricos__zona_sur/Programa de Mantto Electrico 2026 (Sur).xlsx",
+          "actualizado": "2026-12-11T04:15:35",
+          "actividades": 9,
+          "nota": "9 actividad(es) de Diciembre 2026 listas para SUR.",
+          "ubicacion": "SUR"
+        }
+      ],
+      "ubicacion": "SUR",
+      "especialidad": "electricos"
     }
   }
 }
