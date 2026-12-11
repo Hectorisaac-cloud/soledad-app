@@ -147,6 +147,20 @@
       ],
       "ubicacion": "SUR",
       "especialidad": "electricos"
+    },
+    "electricos__bsi": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Electrico - Instto 2026 (TBP).xlsx",
+          "ruta": "database/entrada_datos/2026/12/electricos__bsi/Programa de Mantto Electrico - Instto 2026 (TBP).xlsx",
+          "actualizado": "2026-12-11T04:16:53",
+          "actividades": 8,
+          "nota": "8 actividad(es) de Diciembre 2026 listas para BSI.",
+          "ubicacion": "BSI"
+        }
+      ],
+      "ubicacion": "BSI",
+      "especialidad": "electricos"
     }
   }
 }
