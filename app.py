@@ -27489,7 +27489,7 @@ MODULOS_ADMIN = [
         "id": "historial_base",
         "icono": "📚",
         "titulo": "Historial",
-        "descripcion": "Historial de OTs, bitácora general, edición de actividades y calendario de actividades.",
+        "descripcion": "Historial de OTs, bitácora general, edición de actividades, calendario de actividades y calendario de mantenimientos.",
     },
     {
         "id": "programados",
@@ -35833,6 +35833,1160 @@ def render_reportes_ejecutivos() -> None:
         )
 
 
+CALENDARIO_MANTENIMIENTOS_FILE = os.path.join(DATABASE_DIR, "calendario_mantenimientos.xlsx")
+_CALENDARIO_MANTENIMIENTOS_ALTERNAS = (
+    CALENDARIO_MANTENIMIENTOS_FILE,
+    os.path.join(DATABASE_DIR, "calendario_mantenimientos.xlsx.xlsx"),
+)
+_DIAS_FRECUENCIA_MTTO = (
+    ("CUATRIMESTRAL", "Cuatrimestral", 120),
+    ("TRIMESTRAL", "Trimestral", 90),
+    ("BIMESTRAL", "Bimestral", 60),
+    ("SEMESTRAL", "Semestral", 180),
+    ("QUINCENAL", "Quincenal", 15),
+    ("MENSUAL", "Mensual", 30),
+    ("SEMANAL", "Semanal", 7),
+    ("DIARIO", "Diario", 1),
+    ("ANUAL", "Anual", 365),
+)
+_ESPECIALIDAD_CALENDARIO_MTTO = {
+    "electricos": "Eléctricos",
+    "instrumentos": "Instrumentos",
+    "ubm": "UBM",
+}
+_SITIOS_SUR_CALENDARIO_MTTO = {"BSI", "BSII", "BPB", "ECSII"}
+_PRIORIDAD_MARCA_MTTO = ("realizado", "reprogramado", "vencido", "pendiente", "proximo")
+_ETIQUETA_MARCA_MTTO = {
+    "realizado": "Realizado",
+    "pendiente": "Pendiente / Programado",
+    "reprogramado": "Fecha original movida",
+    "vencido": "Vencido / Sin ejecutar",
+    "proximo": "Próximo ciclo estimado",
+}
+_SIMBOLO_MARCA_MTTO = {
+    "realizado": "✓",
+    "pendiente": "●",
+    "reprogramado": "●",
+    "vencido": "●",
+    "proximo": "◆",
+}
+
+
+def ruta_calendario_mantenimientos() -> str:
+    """Archivo de calendario de mantenimientos, si existe y se puede leer."""
+    for ruta in _CALENDARIO_MANTENIMIENTOS_ALTERNAS:
+        if not os.path.isfile(ruta):
+            continue
+        try:
+            with open(ruta, "rb") as archivo:
+                if archivo.read(2) != b"PK":
+                    continue
+            return ruta
+        except OSError:
+            continue
+    return ""
+
+
+def _fecha_calendario_mtto(valor) -> date | None:
+    def _valida(dia: date | None) -> date | None:
+        if isinstance(dia, date) and 2020 <= dia.year <= 2035:
+            return dia
+        return None
+
+    if isinstance(valor, datetime):
+        return _valida(valor.date())
+    if isinstance(valor, date):
+        return _valida(valor)
+    if valor is None or isinstance(valor, bool):
+        return None
+    texto = str(valor).strip()
+    if not texto or texto.casefold() in {"nan", "none", "nat", "<na>", "-", "0"}:
+        return None
+    if re.match(r"^\d{4}-\d{2}-\d{2}", texto):
+        try:
+            return _valida(date.fromisoformat(texto[:10]))
+        except ValueError:
+            return None
+    texto = texto.replace("//", "/")
+    hallado = re.search(r"(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})", texto)
+    if hallado:
+        dia_n, mes_n, anio = (int(hallado.group(1)), int(hallado.group(2)), int(hallado.group(3)))
+        if anio < 100:
+            anio += 2000
+        try:
+            return _valida(date(anio, mes_n, dia_n))
+        except ValueError:
+            return None
+    try:
+        return _valida(parsear_fecha_valor(texto))
+    except Exception:
+        return _valida(_dia_conciliacion(texto))
+
+
+def _ejecutado_programa_mtto(valor) -> bool | None:
+    if valor is True:
+        return True
+    if valor is False:
+        return False
+    texto = _sin_acentos(str(valor or "")).strip().casefold()
+    if texto in {"true", "si", "1", "x", "realizado", "ejecutado"}:
+        return True
+    if texto in {"false", "no", "0"}:
+        return False
+    return None
+
+
+def _frecuencia_calendario_mtto(*textos: str) -> tuple[str, int | None]:
+    plano = " ".join(_sin_acentos(str(texto or "")).upper() for texto in textos)
+    for clave, etiqueta, dias in _DIAS_FRECUENCIA_MTTO:
+        if re.search(rf"\b{clave}\b", plano):
+            return etiqueta, dias
+    return "—", None
+
+
+def _especialidad_archivo_calendario_mtto(nombre: str, slot: str = "", fila: dict | None = None) -> str:
+    if slot:
+        hallada = _especialidad_conciliacion(
+            {
+                "slot": slot,
+                "origen": str((fila or {}).get("origen") or ""),
+                "especialidad": str((fila or {}).get("especialidad") or ""),
+                "programa": nombre,
+                "hoja": str((fila or {}).get("hoja") or ""),
+            }
+        )
+        if hallada in _ESPECIALIDAD_CALENDARIO_MTTO:
+            return hallada
+    por_nombre = especialidad_programa(nombre)
+    if por_nombre == "Eléctrico":
+        return "electricos"
+    if por_nombre == "Instrumentación":
+        return "instrumentos"
+    if por_nombre == "UBM":
+        return "ubm"
+    texto = _sin_acentos(str((fila or {}).get("especialidad") or "")).casefold()
+    if texto.startswith("elect"):
+        return "electricos"
+    if texto.startswith("instrument"):
+        return "instrumentos"
+    if texto == "ubm" or "mecan" in texto:
+        return "ubm"
+    return ""
+
+
+def _slot_archivo_calendario_mtto(nombre: str) -> tuple[str, str]:
+    plano = _sin_acentos(nombre).casefold()
+    norte = any(token in plano for token in ("norte", "(nte)", " nte", "(n)"))
+    sur = bool(re.search(r"\(s\)|\bsur\b|\(s\)\.", plano))
+    if "skid" in plano or "trampa" in plano:
+        return ("infraestructura__sur" if sur and not norte else "infraestructura__norte"), ""
+    if "ubm" in plano:
+        return ("ubm_sur" if sur and not norte else "ubm_norte"), ""
+    if "elect" in plano:
+        if norte:
+            return "electricos__zona_norte", ""
+        if sur:
+            return "electricos__zona_sur", ""
+        return "electricos", ""
+    if "inst" in plano:
+        hallado = re.search(r"\(([^)]+)\)", nombre)
+        return "instrumentos", (hallado.group(1).strip() if hallado else "")
+    return "", ""
+
+
+def _firma_ruta_calendario_mtto(ruta: str) -> tuple | None:
+    try:
+        estado = os.stat(ruta)
+    except OSError:
+        return None
+    return (os.path.abspath(ruta), int(estado.st_mtime_ns), int(estado.st_size))
+
+
+def _rutas_programas_complementarios_mtto() -> list[str]:
+    rutas = []
+    vistos = set()
+    carpetas = [PROGRAMAS_EXCEL_DIR, PROGRAMA_OCTUBRE_DIR, *CARPETAS_PROGRAMA_MTTO]
+    for carpeta in carpetas:
+        if not carpeta or not os.path.isdir(carpeta):
+            continue
+        try:
+            nombres = os.listdir(carpeta)
+        except OSError:
+            continue
+        for nombre in nombres:
+            if nombre.startswith("~$"):
+                continue
+            if not nombre.lower().endswith(EXTENSIONES_PROGRAMA_EXCEL):
+                continue
+            ruta = os.path.join(carpeta, nombre)
+            clave = os.path.abspath(ruta).casefold()
+            if clave in vistos or not os.path.isfile(ruta):
+                continue
+            vistos.add(clave)
+            rutas.append(ruta)
+    return rutas
+
+
+def _archivos_subidos_calendario_mtto() -> list[tuple[str, str, str, str]]:
+    hallados = []
+    indice = _leer_indice_entrada()
+    if not isinstance(indice, dict):
+        return hallados
+    for _mes_clave, bloque in indice.items():
+        if not isinstance(bloque, dict):
+            continue
+        for slot, registro in bloque.items():
+            if _base_slot_entrada(slot) == "otro" or not isinstance(registro, dict):
+                continue
+            ubicacion = str(registro.get("ubicacion") or "")
+            for item in registro.get("archivos") or []:
+                if not isinstance(item, dict):
+                    continue
+                ruta = str(item.get("ruta") or "")
+                absoluta = ruta if ruta and os.path.isfile(ruta) else _absoluta_entrada(ruta)
+                if not absoluta:
+                    continue
+                nombre = str(item.get("nombre") or os.path.basename(absoluta))
+                if not nombre.lower().endswith(EXTENSIONES_PROGRAMA_EXCEL):
+                    continue
+                hallados.append((absoluta, nombre, str(slot), ubicacion))
+    return hallados
+
+
+def _leer_historial_calendario_mtto(
+    ruta: str,
+    nombre: str,
+    slot: str,
+    ubicacion: str,
+    fuente: str,
+) -> list[dict]:
+    import warnings
+
+    try:
+        hojas = hojas_programa_excel(ruta)
+    except Exception:
+        return []
+    hojas_historial = [hoja for hoja in hojas if _norm_encabezado(hoja) == "historial"]
+    if not hojas_historial:
+        return []
+    filas: list[dict] = []
+    for hoja in hojas_historial:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                muestra = pd.read_excel(ruta, sheet_name=hoja, header=None, nrows=20, dtype=object)
+        except Exception:
+            continue
+        encabezado = None
+        fila_encabezado = None
+        columnas_extra: dict[str, int] = {}
+        for indice, fila in muestra.iterrows():
+            valores = fila.tolist()
+            mapa = _mapa_encabezado_actividad(valores)
+            if not mapa:
+                continue
+            encabezado = mapa
+            fila_encabezado = int(indice)
+            for indice_col, valor in enumerate(valores):
+                normal = _norm_encabezado(valor)
+                if normal.startswith("ejecutado") and "ejecutado" not in columnas_extra:
+                    columnas_extra["ejecutado"] = indice_col
+                if "fecha real" in normal and "fecha_real" not in columnas_extra:
+                    columnas_extra["fecha_real"] = indice_col
+                if normal in {"frecuencia", "periodicidad"} and "frecuencia" not in columnas_extra:
+                    columnas_extra["frecuencia"] = indice_col
+                if any(token in normal for token in ("ubicacion", "pozo")) and "ubicacion" not in columnas_extra:
+                    columnas_extra["ubicacion"] = indice_col
+            break
+        if not encabezado or fila_encabezado is None:
+            continue
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                tabla = pd.read_excel(ruta, sheet_name=hoja, header=None, dtype=object)
+        except Exception:
+            continue
+        tabla = tabla.iloc[fila_encabezado + 1 :]
+        for _, fila in tabla.iterrows():
+            valores = fila.tolist()
+
+            def celda(indice_col: int | None):
+                if indice_col is None or indice_col >= len(valores):
+                    return ""
+                return valores[indice_col]
+
+            actividad = _texto_actividad(celda(encabezado.get("actividad")))
+            if not actividad:
+                continue
+            fecha = _fecha_calendario_mtto(celda(encabezado.get("fecha")))
+            if fecha is None:
+                continue
+            codigo = _texto_actividad(celda(encabezado.get("codigo")))
+            equipo_bruto = celda(encabezado.get("equipo"))
+            equipo = "" if equipo_bruto is None else str(equipo_bruto).strip()
+            try:
+                if pd.isna(equipo_bruto):
+                    equipo = ""
+            except (TypeError, ValueError):
+                pass
+            tipo = _texto_actividad(celda(encabezado.get("tipo")))
+            if "frecuencia" in columnas_extra and not tipo:
+                tipo = _texto_actividad(celda(columnas_extra.get("frecuencia")))
+            lugar = ubicacion
+            if "ubicacion" in columnas_extra:
+                lugar = _texto_actividad(celda(columnas_extra.get("ubicacion"))) or ubicacion
+            fecha_real = _fecha_calendario_mtto(celda(columnas_extra.get("fecha_real")))
+            ejecutado = _ejecutado_programa_mtto(celda(columnas_extra.get("ejecutado")))
+            if fecha_real is None and ejecutado is True:
+                fecha_real = fecha
+            if ejecutado is False and fecha_real is None:
+                fecha_real = None
+            item = {
+                "slot": slot,
+                "origen": _etiqueta_origen_conciliacion(slot, lugar),
+                "fuente": fuente,
+                "hoja": str(hoja).strip(),
+                "programa": f"{nombre} · {str(hoja).strip()}",
+                "codigo": codigo,
+                "equipo": equipo or codigo,
+                "actividad": actividad,
+                "tipo": tipo or actividad,
+                "nro": _texto_actividad(celda(encabezado.get("nro"))),
+                "fecha": fecha.isoformat(),
+                "ubicacion_programa": lugar,
+                "fecha_ejecucion": fecha_real.isoformat() if fecha_real else "",
+                "especialidad": "",
+            }
+            item["especialidad"] = _especialidad_archivo_calendario_mtto(nombre, slot, item)
+            if item["especialidad"] not in _ESPECIALIDAD_CALENDARIO_MTTO:
+                continue
+            item["id"] = _clave_actividad_conciliacion(item)
+            filas.append(item)
+    return filas
+
+
+def _leer_libro_calendario_mantenimientos(ruta: str) -> list[dict]:
+    import warnings
+
+    if not ruta or not os.path.isfile(ruta):
+        return []
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            libro = pd.ExcelFile(ruta)
+    except Exception:
+        return []
+    filas: list[dict] = []
+    for hoja in libro.sheet_names:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                tabla = pd.read_excel(ruta, sheet_name=hoja, header=None, dtype=object)
+        except Exception:
+            continue
+        encabezado = None
+        fila_encabezado = None
+        for indice, fila in tabla.iterrows():
+            valores = [_norm_encabezado(valor) for valor in fila.tolist()]
+            if not any(valores):
+                continue
+            mapa: dict[str, int] = {}
+            for indice_col, normal in enumerate(valores):
+                if not normal:
+                    continue
+                if normal in {"equipos", "equipo"} and "equipo" not in mapa:
+                    mapa["equipo"] = indice_col
+                elif normal.startswith("actividad") and "actividad" not in mapa:
+                    mapa["actividad"] = indice_col
+                elif any(token in normal for token in ("ubicacion", "pozo")) and "ubicacion" not in mapa:
+                    mapa["ubicacion"] = indice_col
+                elif normal in {"frecuencia", "periodicidad"} or normal.startswith("tipo mant"):
+                    mapa.setdefault("tipo", indice_col)
+                elif "fecha" in normal and "fecha" not in mapa:
+                    mapa["fecha"] = indice_col
+                elif normal.startswith("fecha real") or normal == "fecha de ejecucion":
+                    mapa["fecha_real"] = indice_col
+                elif normal in {"zona", "zona norte sur", "norte sur"}:
+                    mapa["zona"] = indice_col
+                elif normal in {"especialidad", "cuadrilla"}:
+                    mapa["especialidad"] = indice_col
+                elif normal in {"codigo", "cod", "cod."}:
+                    mapa["codigo"] = indice_col
+            if "equipo" in mapa or "actividad" in mapa:
+                encabezado = mapa
+                fila_encabezado = int(indice)
+                break
+        if encabezado is None or fila_encabezado is None:
+            continue
+        for _, fila in tabla.iloc[fila_encabezado + 1 :].iterrows():
+            valores = fila.tolist()
+
+            def celda(campo: str):
+                indice_col = encabezado.get(campo)
+                if indice_col is None or indice_col >= len(valores):
+                    return ""
+                return valores[indice_col]
+
+            equipo = _texto_actividad(celda("equipo"))
+            actividad = _texto_actividad(celda("actividad"))
+            if not equipo and not actividad:
+                continue
+            fecha = _fecha_calendario_mtto(celda("fecha"))
+            fecha_real = _fecha_calendario_mtto(celda("fecha_real"))
+            if fecha is None and fecha_real is None:
+                continue
+            if fecha is None:
+                fecha = fecha_real
+            especialidad = _especialidad_archivo_calendario_mtto(
+                str(celda("especialidad") or hoja),
+                "",
+                {"especialidad": _texto_actividad(celda("especialidad"))},
+            )
+            zona = _sin_acentos(_texto_actividad(celda("zona"))).upper()
+            if zona not in {"NORTE", "SUR"}:
+                zona = ""
+            item = {
+                "slot": "",
+                "origen": "Calendario de mantenimientos",
+                "fuente": "archivo",
+                "hoja": str(hoja).strip(),
+                "programa": os.path.basename(ruta),
+                "codigo": _texto_actividad(celda("codigo")) or equipo,
+                "equipo": equipo or actividad,
+                "actividad": actividad or equipo,
+                "tipo": _texto_actividad(celda("tipo")),
+                "nro": "",
+                "fecha": fecha.isoformat() if fecha else "",
+                "ubicacion_programa": _texto_actividad(celda("ubicacion")),
+                "fecha_ejecucion": fecha_real.isoformat() if fecha_real else "",
+                "especialidad": especialidad or "electricos",
+                "zona_archivo": zona,
+            }
+            if not item["fecha"]:
+                continue
+            item["id"] = _clave_actividad_conciliacion(item)
+            filas.append(item)
+    return filas
+
+
+def _clave_fila_calendario_mtto(item: dict) -> tuple:
+    return (
+        str(item.get("especialidad") or ""),
+        clave_pozo_plana(str(item.get("codigo") or "")),
+        str(item.get("fecha") or ""),
+        _sin_acentos(str(item.get("actividad") or "")).casefold()[:120],
+        clave_pozo_plana(str(item.get("equipo") or ""))[:40],
+    )
+
+
+def firmas_calendario_mantenimientos() -> tuple:
+    firmas = []
+    ruta_libro = ruta_calendario_mantenimientos()
+    if ruta_libro:
+        firma = _firma_ruta_calendario_mtto(ruta_libro)
+        if firma:
+            firmas.append(("libro",) + firma)
+    for ruta, _nombre, slot, _ubicacion in _archivos_subidos_calendario_mtto():
+        firma = _firma_ruta_calendario_mtto(ruta)
+        if firma:
+            firmas.append(("subido", slot) + firma)
+    for ruta in _rutas_programas_complementarios_mtto():
+        firma = _firma_ruta_calendario_mtto(ruta)
+        if firma:
+            firmas.append(("complemento",) + firma)
+    if os.path.isfile(CONCILIACION_PROGRAMADOS_FILE):
+        firma = _firma_ruta_calendario_mtto(CONCILIACION_PROGRAMADOS_FILE)
+        if firma:
+            firmas.append(("conciliacion",) + firma)
+    bitacora = os.path.join(DATABASE_DIR, "bitacora_operativa_soledad.xlsx")
+    if os.path.isfile(bitacora):
+        firma = _firma_ruta_calendario_mtto(bitacora)
+        if firma:
+            firmas.append(("bitacora",) + firma)
+    return tuple(firmas)
+
+
+@st.cache_data(show_spinner="Leyendo programas de mantenimiento…")
+def cargar_actividades_calendario_mtto(firmas: tuple) -> tuple[list[dict], dict]:
+    _ = firmas
+    resumen = {"libro": "", "subidos": 0, "complementarios": 0, "libro_filas": 0}
+    ruta_libro = ruta_calendario_mantenimientos()
+    filas_libro = _leer_libro_calendario_mantenimientos(ruta_libro) if ruta_libro else []
+    if ruta_libro:
+        resumen["libro"] = os.path.basename(ruta_libro)
+        resumen["libro_filas"] = len(filas_libro)
+    subidas: list[dict] = []
+    vistos_archivo = set()
+    for ruta, nombre, slot, ubicacion in _archivos_subidos_calendario_mtto():
+        clave = (os.path.abspath(ruta).casefold(), slot)
+        if clave in vistos_archivo:
+            continue
+        vistos_archivo.add(clave)
+        try:
+            subidas.extend(_leer_historial_calendario_mtto(ruta, nombre, slot, ubicacion, "subido"))
+        except Exception:
+            continue
+    resumen["subidos"] = len(subidas)
+    especialidades_subidas = {str(item.get("especialidad") or "") for item in subidas}
+    complementarias: list[dict] = []
+    for ruta in _rutas_programas_complementarios_mtto():
+        nombre = os.path.basename(ruta)
+        slot, ubicacion = _slot_archivo_calendario_mtto(nombre)
+        especialidad = _especialidad_archivo_calendario_mtto(nombre, slot, None)
+        if especialidad and especialidad in especialidades_subidas:
+            continue
+        try:
+            complementarias.extend(
+                _leer_historial_calendario_mtto(ruta, nombre, slot, ubicacion, "complementario")
+            )
+        except Exception:
+            continue
+    resumen["complementarios"] = len(complementarias)
+    unidas: list[dict] = []
+    vistos = set()
+    for item in filas_libro + subidas + complementarias:
+        clave = _clave_fila_calendario_mtto(item)
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        unidas.append(item)
+    return unidas, resumen
+
+
+def _clave_pozo_calendario_mtto(*textos: str) -> str:
+    for texto in textos:
+        bruto = " ".join(str(texto or "").replace("\n", " ").split())
+        if not bruto:
+            continue
+        candidatos = [re.split(r"\s*\(", bruto, maxsplit=1)[0].strip(), bruto]
+        hallado = re.search(
+            r"\b(PSN|PPB|PGA|PS|PA|PC|PB|PG|SN|AR|CY)\s*-?\s*(\d{1,4}[A-Z]?)\b",
+            _sin_acentos(bruto).upper(),
+        )
+        if hallado:
+            candidatos.insert(0, f"{hallado.group(1)}-{hallado.group(2)}")
+        corto = re.search(
+            r"(?:^|[\s/])([SG])\s*-?\s*(\d{1,4}[A-Z]?)\b",
+            _sin_acentos(bruto).upper(),
+        )
+        if corto:
+            candidatos.insert(0, f"{corto.group(1)}-{corto.group(2)}")
+        for candidato in candidatos:
+            if not candidato:
+                continue
+            pozo, _equipo = _pozo_desde_codigo_programa(candidato)
+            clave = clave_ubicacion_normalizada(pozo or candidato)
+            if clave and re.fullmatch(r"(PSN|PPB|PGA|PS|PA|PC)\d+[A-Z]?", clave):
+                return clave
+    return ""
+
+
+def _ubicacion_calendario_mtto(item: dict) -> tuple[str, str]:
+    codigo = str(item.get("codigo") or "")
+    equipo = str(item.get("equipo") or "")
+    lugar = str(item.get("ubicacion_programa") or "")
+    origen = str(item.get("origen") or "")
+    clave_pozo = _clave_pozo_calendario_mtto(lugar, codigo, equipo)
+    if clave_pozo:
+        return clave_pozo, clave_pozo
+    sitio = _sitio_conciliacion(lugar, equipo, codigo, origen)
+    if sitio:
+        return sitio, clave_ubicacion_normalizada(sitio) or sitio
+    try:
+        ficha = ficha_infraestructura(codigo) or ficha_infraestructura(lugar) or ficha_infraestructura(equipo)
+    except Exception:
+        ficha = None
+    if isinstance(ficha, dict):
+        nombre = str(ficha.get("nombre") or ficha.get("id") or codigo or lugar).strip()
+        visible = nombre.replace("-", "")
+        return visible or nombre, clave_ubicacion_normalizada(nombre) or visible
+    base = lugar or codigo or origen or "—"
+    if str(base).upper() in {"NORTE", "SUR"}:
+        base = codigo or equipo or base
+    visible = re.sub(r"\s*-\s*", "", str(base)).strip() or "—"
+    visible = " ".join(visible.split())
+    return visible, clave_ubicacion_normalizada(visible) or clave_pozo_plana(visible)
+
+
+def _zona_calendario_mtto(item: dict, ubicacion: str, clave: str) -> str:
+    zona_archivo = str(item.get("zona_archivo") or "").strip().upper()
+    if zona_archivo in {"NORTE", "SUR"}:
+        return zona_archivo
+    if clave:
+        try:
+            zona = clasificacion_ns_de_ubicacion({"id": clave, "nombre": ubicacion or clave})
+        except Exception:
+            zona = ""
+        if zona in {"NORTE", "SUR"}:
+            return zona
+    for texto in (ubicacion, clave, item.get("codigo"), item.get("ubicacion_programa"), item.get("equipo")):
+        try:
+            ficha = ficha_infraestructura(str(texto or ""))
+        except Exception:
+            ficha = None
+        if isinstance(ficha, dict):
+            if ficha.get("zona_id") == "infra-norte":
+                return "NORTE"
+            if ficha.get("zona_id") == "infra-sur":
+                return "SUR"
+    sitio = _sitio_conciliacion(
+        ubicacion,
+        str(item.get("equipo") or ""),
+        str(item.get("codigo") or ""),
+        str(item.get("ubicacion_programa") or ""),
+    )
+    if sitio in _SITIOS_NORTE_CONCILIACION or ubicacion in _SITIOS_NORTE_CONCILIACION:
+        return "NORTE"
+    if sitio in _SITIOS_SUR_CALENDARIO_MTTO or ubicacion in _SITIOS_SUR_CALENDARIO_MTTO:
+        return "SUR"
+    zona_prog = _zona_programa_conciliacion(item)
+    if zona_prog in {"NORTE", "SUR"}:
+        return zona_prog
+    plano = _sin_acentos(
+        " ".join(
+            str(item.get(campo) or "")
+            for campo in ("origen", "ubicacion_programa", "equipo", "codigo", "programa")
+        )
+    ).upper()
+    if "NORTE" in plano or re.search(r"\bNTE\b", plano):
+        return "NORTE"
+    if re.search(r"\bSUR\b", plano):
+        return "SUR"
+    if str(clave or "").startswith("PSN"):
+        return "NORTE"
+    return ""
+
+
+def _equipo_visible_calendario_mtto(item: dict) -> str:
+    equipo = str(item.get("equipo") or "")
+    lineas = [linea.strip() for linea in re.split(r"[\r\n]+", equipo) if linea.strip()]
+    nombre = " ".join((lineas[0] if lineas else equipo).split())
+    codigo = " ".join(str(item.get("codigo") or "").split())
+    if codigo and nombre and clave_pozo_plana(codigo) not in clave_pozo_plana(nombre):
+        return f"{codigo} · {nombre}"
+    return nombre or codigo or "—"
+
+
+def _identidad_item_calendario_mtto(item: dict, clave: str) -> tuple:
+    return (
+        str(item.get("especialidad") or ""),
+        clave or "",
+        clave_pozo_plana(str(item.get("codigo") or "")),
+        _sin_acentos(str(item.get("actividad") or "")).casefold()[:80],
+    )
+
+
+def _ejecucion_confirmada_calendario_mtto(confirmados: dict, item: dict) -> date | None:
+    if not isinstance(confirmados, dict) or not confirmados:
+        return None
+    guardado = _guardado_actividad_conciliacion(confirmados, item)
+    candidatos = []
+    if isinstance(guardado, dict):
+        candidatos.append(guardado)
+    else:
+        codigo = clave_pozo_plana(str(item.get("codigo") or ""))
+        fecha = str(item.get("fecha") or "")[:10]
+        actividad = _sin_acentos(str(item.get("actividad") or "")).casefold()
+        for otro in confirmados.values():
+            if not isinstance(otro, dict):
+                continue
+            if str(otro.get("fecha_programada") or "")[:10] != fecha:
+                continue
+            if clave_pozo_plana(str(otro.get("codigo") or "")) != codigo:
+                continue
+            if _sin_acentos(str(otro.get("actividad") or "")).casefold() != actividad:
+                continue
+            candidatos.append(otro)
+            break
+    for guardado in candidatos:
+        estatus = _sin_acentos(str(guardado.get("estatus") or "")).casefold()
+        if estatus and estatus not in {"realizado", "cumplido"}:
+            continue
+        fecha = _fecha_calendario_mtto(guardado.get("fecha_ejecucion"))
+        if fecha:
+            return fecha
+    return None
+
+
+def _coincidencias_bitacora_calendario_mtto(actividades: list[dict], anio: int, mes: int) -> dict[str, date]:
+    if not actividades:
+        return {}
+    try:
+        registros = _registros_bitacora_conciliacion(anio, mes)
+    except Exception:
+        return {}
+    if not registros:
+        return {}
+    candidatos = []
+    for item in actividades:
+        for registro in registros:
+            try:
+                hallado = _candidato_conciliacion(item, registro)
+            except Exception:
+                continue
+            if not hallado or not isinstance(registro.get("fecha"), date):
+                continue
+            candidatos.append(
+                (
+                    hallado.get("rango", 0),
+                    hallado.get("delta", 99),
+                    str(item.get("id") or ""),
+                    str(registro.get("id") or ""),
+                    registro["fecha"],
+                )
+            )
+    candidatos.sort()
+    usados_act: set[str] = set()
+    usados_reg: set[str] = set()
+    resultado: dict[str, date] = {}
+    for _rango, _delta, aid, rid, fecha in candidatos:
+        if not aid or aid in usados_act or rid in usados_reg:
+            continue
+        usados_act.add(aid)
+        usados_reg.add(rid)
+        resultado[aid] = fecha
+    return resultado
+
+
+def _en_mes(dia: date | None, anio: int, mes: int) -> bool:
+    return isinstance(dia, date) and dia.year == anio and dia.month == mes
+
+
+def construir_filas_calendario_mtto(
+    actividades: list[dict],
+    anio: int,
+    mes: int,
+    hoy: date | None = None,
+) -> list[dict]:
+    hoy = hoy or date.today()
+    confirmados = _leer_conciliacion_programados()
+    preparadas = []
+    for item in actividades:
+        fecha = _fecha_calendario_mtto(item.get("fecha"))
+        if fecha is None:
+            continue
+        ubicacion, clave = _ubicacion_calendario_mtto(item)
+        zona = _zona_calendario_mtto(item, ubicacion, clave)
+        frecuencia, dias = _frecuencia_calendario_mtto(
+            str(item.get("tipo") or ""),
+            str(item.get("actividad") or ""),
+        )
+        ejecucion = _ejecucion_confirmada_calendario_mtto(confirmados, item)
+        if ejecucion is None:
+            ejecucion = _fecha_calendario_mtto(item.get("fecha_ejecucion"))
+        preparadas.append(
+            {
+                "item": item,
+                "fecha": fecha,
+                "ubicacion": ubicacion,
+                "clave": clave,
+                "zona": zona,
+                "frecuencia": frecuencia,
+                "dias": dias,
+                "ejecucion": ejecucion,
+                "identidad": _identidad_item_calendario_mtto(item, clave),
+            }
+        )
+    del_mes = [
+        fila
+        for fila in preparadas
+        if _en_mes(fila["fecha"], anio, mes) or _en_mes(fila["ejecucion"], anio, mes)
+    ]
+    coincidencias = _coincidencias_bitacora_calendario_mtto(
+        [fila["item"] for fila in del_mes if fila["ejecucion"] is None or _en_mes(fila["fecha"], anio, mes)],
+        anio,
+        mes,
+    )
+    for fila in preparadas:
+        hallada = coincidencias.get(str(fila["item"].get("id") or ""))
+        if hallada:
+            fila["ejecucion"] = hallada
+    por_identidad: dict[tuple, list[date]] = {}
+    for fila in preparadas:
+        if isinstance(fila["ejecucion"], date):
+            por_identidad.setdefault(fila["identidad"], []).append(fila["ejecucion"])
+    resultado = []
+    for fila in preparadas:
+        fecha = fila["fecha"]
+        ejecucion = fila["ejecucion"] if isinstance(fila["ejecucion"], date) else None
+        dias = fila["dias"]
+        previas = [
+            otra
+            for otra in por_identidad.get(fila["identidad"], [])
+            if ejecucion is None and otra <= fecha or (ejecucion is not None and otra < ejecucion)
+        ]
+        if ejecucion:
+            base = ejecucion
+        elif previas:
+            base = max(previas)
+        else:
+            base = fecha
+        proximo = base + timedelta(days=dias) if dias else None
+        if not (
+            _en_mes(fecha, anio, mes)
+            or _en_mes(ejecucion, anio, mes)
+            or _en_mes(proximo, anio, mes)
+        ):
+            continue
+        reprogramado = bool(ejecucion and ejecucion != fecha)
+        vencido = bool(not ejecucion and fecha < hoy)
+        pendiente = bool(not ejecucion and fecha >= hoy)
+        if reprogramado:
+            estatus = "Reprogramado"
+        elif ejecucion:
+            estatus = "Realizado"
+        elif vencido:
+            estatus = "Vencido"
+        else:
+            estatus = "Pendiente"
+        if not _en_mes(fecha, anio, mes) and not _en_mes(ejecucion, anio, mes) and _en_mes(proximo, anio, mes):
+            if estatus == "Pendiente":
+                estatus = "Próximo ciclo"
+        marcas: dict[str, list[str]] = {}
+
+        def marcar(dia: date | None, clase: str) -> None:
+            if not _en_mes(dia, anio, mes) or dia is None:
+                return
+            marcas.setdefault(dia.isoformat(), [])
+            if clase not in marcas[dia.isoformat()]:
+                marcas[dia.isoformat()].append(clase)
+
+        if ejecucion:
+            marcar(ejecucion, "realizado")
+            if reprogramado:
+                marcar(fecha, "reprogramado")
+        elif _en_mes(fecha, anio, mes):
+            marcar(fecha, "vencido" if vencido else "pendiente")
+        if proximo and proximo != fecha and proximo != ejecucion:
+            marcar(proximo, "proximo")
+        elif proximo and proximo == fecha and not ejecucion:
+            marcar(proximo, "proximo")
+        item = fila["item"]
+        resultado.append(
+            {
+                "ubicacion": fila["ubicacion"],
+                "clave": fila["clave"],
+                "equipo": _equipo_visible_calendario_mtto(item),
+                "actividad": str(item.get("actividad") or "—"),
+                "frecuencia": fila["frecuencia"],
+                "proximo": proximo,
+                "estatus": estatus,
+                "zona": fila["zona"],
+                "especialidad": str(item.get("especialidad") or ""),
+                "fecha": fecha,
+                "ejecucion": ejecucion,
+                "codigo": str(item.get("codigo") or ""),
+                "identidad": fila["identidad"],
+                "marcas": marcas,
+                "programado_mes": _en_mes(fecha, anio, mes),
+                "realizado": bool(ejecucion),
+                "pendiente": pendiente,
+                "reprogramado": reprogramado,
+                "vencido": vencido,
+            }
+        )
+    principales = [
+        fila
+        for fila in resultado
+        if fila.get("programado_mes") or _en_mes(fila.get("ejecucion"), anio, mes)
+    ]
+    ids_principales = {id(fila) for fila in principales}
+    identidades = {fila.get("identidad") for fila in principales}
+    visibles = list(principales)
+    for fila in resultado:
+        if id(fila) in ids_principales:
+            continue
+        if fila.get("identidad") in identidades:
+            destino = next(
+                (base for base in principales if base.get("identidad") == fila.get("identidad")),
+                None,
+            )
+            proximo = fila.get("proximo")
+            if destino is not None and isinstance(proximo, date) and _en_mes(proximo, anio, mes):
+                clave_dia = proximo.isoformat()
+                actuales = destino["marcas"].setdefault(clave_dia, [])
+                if not actuales:
+                    actuales.append("proximo")
+            continue
+        fila["estatus"] = "Próximo ciclo"
+        visibles.append(fila)
+    visibles.sort(key=lambda fila: (fila["ubicacion"], fila["equipo"], fila["fecha"], fila["actividad"]))
+    return visibles
+
+
+def _dias_matriz_calendario_mtto(anio: int, mes: int, filas: list[dict]) -> list[dict]:
+    ultimo = calendar.monthrange(anio, mes)[1]
+    fines = set()
+    for fila in filas:
+        for iso in fila.get("marcas") or {}:
+            dia = _fecha_calendario_mtto(iso)
+            if dia and dia.weekday() >= 5:
+                fines.add(dia)
+    dias = []
+    semana_n = 0
+    semana_actual = None
+    for numero in range(1, ultimo + 1):
+        fecha = date(anio, mes, numero)
+        if fecha.weekday() >= 5 and fecha not in fines:
+            continue
+        clave_semana = fecha.isocalendar()[:2]
+        if clave_semana != semana_actual:
+            semana_n += 1
+            semana_actual = clave_semana
+        dias.append(
+            {
+                "fecha": fecha,
+                "dia": numero,
+                "nombre": NOMBRES_DIA[fecha.weekday()],
+                "semana": f"SEMANA {semana_n}",
+            }
+        )
+    return dias
+
+
+def _estilo_calendario_mantenimientos() -> str:
+    return """
+    <style>
+    .cal-mtto-leyenda { display: flex; flex-wrap: wrap; gap: 0.45rem 0.8rem; margin: 0.35rem 0 0.7rem; }
+    .cal-mtto-leyenda span { display: inline-flex; align-items: center; gap: 0.35rem; color: #e2e8f0; font-size: 0.82rem; }
+    .cal-mtto-leyenda i { width: 0.85rem; height: 0.85rem; border-radius: 0.2rem; display: inline-block; }
+    .cal-mtto-cards { display: grid; grid-template-columns: repeat(4, minmax(8rem, 1fr)); gap: 0.6rem; margin: 0.2rem 0 0.8rem; }
+    .cal-mtto-card { background: #0f172a; border: 1px solid #334155; border-radius: 0.55rem; padding: 0.55rem 0.7rem; }
+    .cal-mtto-card small { color: #94a3b8; display: block; font-size: 0.75rem; }
+    .cal-mtto-card b { color: #f8fafc; font-size: 1.25rem; }
+    .cal-mtto-wrap { overflow: auto; max-height: 680px; margin-top: 0.35rem; border: 1px solid #334155; border-radius: 0.45rem; }
+    .cal-mtto { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 0.74rem; }
+    .cal-mtto th, .cal-mtto td { border: 1px solid #334155; padding: 0.28rem 0.34rem; text-align: center; }
+    .cal-mtto th.semana { background: #1e3a5f; color: #e2e8f0; font-size: 0.7rem; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 2; }
+    .cal-mtto th.dia { background: #0f172a; color: #cbd5e1; position: sticky; top: 1.55rem; z-index: 2; }
+    .cal-mtto th.dia span { display: block; color: #f8fafc; font-size: 0.8rem; }
+    .cal-mtto th.dia small { color: #94a3b8; font-weight: 600; }
+    .cal-mtto th.base, .cal-mtto td.base { background: #0f172a; color: #e2e8f0; text-align: left; white-space: normal; min-width: 7.2rem; max-width: 16rem; }
+    .cal-mtto th.base { position: sticky; top: 0; z-index: 3; background: #1e3a5f; color: #e2e8f0; }
+    .cal-mtto td.vacio { background: #0b1220; color: #334155; }
+    .cal-mtto td.realizado, .cal-mtto td.estatus-realizado { background: #166534; color: #dcfce7; font-weight: 700; }
+    .cal-mtto td.pendiente, .cal-mtto td.estatus-pendiente { background: #92400e; color: #fde68a; font-weight: 700; }
+    .cal-mtto td.reprogramado, .cal-mtto td.estatus-reprogramado { background: #1d4ed8; color: #dbeafe; font-weight: 700; }
+    .cal-mtto td.vencido, .cal-mtto td.estatus-vencido { background: #991b1b; color: #fecaca; font-weight: 700; }
+    .cal-mtto td.proximo, .cal-mtto td.estatus-proximo { background: #0e7490; color: #ecfeff; font-weight: 700; box-shadow: inset 0 0 0 2px #a78bfa; }
+    .cal-mtto td.estatus-proximociclo { background: #0e7490; color: #ecfeff; font-weight: 700; }
+    @media (max-width: 900px) { .cal-mtto-cards { grid-template-columns: repeat(2, minmax(8rem, 1fr)); } }
+    </style>
+    """
+
+
+def _html_calendario_mantenimientos(filas: list[dict], dias: list[dict]) -> str:
+    semanas: list[tuple[str, int]] = []
+    for dia in dias:
+        if not semanas or semanas[-1][0] != dia["semana"]:
+            semanas.append((dia["semana"], 1))
+        else:
+            semanas[-1] = (semanas[-1][0], semanas[-1][1] + 1)
+    bases = ("Ubicación / Pozo", "Equipo", "Actividad", "Frecuencia", "Próximo Mtto", "Estatus")
+    cabeza_base = "".join(f'<th class="base" rowspan="2">{html.escape(nombre)}</th>' for nombre in bases)
+    cabeza_semanas = "".join(
+        f'<th class="semana" colspan="{cantidad}">{html.escape(nombre)}</th>' for nombre, cantidad in semanas
+    )
+    cabeza_dias = "".join(
+        f'<th class="dia"><span>{dia["dia"]:02d}</span><small>{html.escape(dia["nombre"])}</small></th>'
+        for dia in dias
+    )
+    cuerpo = []
+    clase_estatus = {
+        "Realizado": "estatus-realizado",
+        "Pendiente": "estatus-pendiente",
+        "Reprogramado": "estatus-reprogramado",
+        "Vencido": "estatus-vencido",
+        "Próximo ciclo": "estatus-proximociclo",
+    }
+    for fila in filas:
+        proximo = fila["proximo"].strftime("%d/%m/%Y") if isinstance(fila.get("proximo"), date) else "—"
+        celdas = [
+            f'<td class="base">{html.escape(str(fila.get("ubicacion") or "—"))}</td>',
+            f'<td class="base">{html.escape(str(fila.get("equipo") or "—"))}</td>',
+            f'<td class="base">{html.escape(str(fila.get("actividad") or "—"))}</td>',
+            f'<td class="base">{html.escape(str(fila.get("frecuencia") or "—"))}</td>',
+            f'<td class="base">{html.escape(proximo)}</td>',
+            (
+                f'<td class="base {clase_estatus.get(str(fila.get("estatus") or ""), "")}">'
+                f'{html.escape(str(fila.get("estatus") or "—"))}</td>'
+            ),
+        ]
+        marcas = fila.get("marcas") or {}
+        for dia in dias:
+            clases = list(marcas.get(dia["fecha"].isoformat()) or [])
+            if not clases:
+                celdas.append('<td class="vacio"></td>')
+                continue
+            principal = next((clase for clase in _PRIORIDAD_MARCA_MTTO if clase in clases), clases[0])
+            simbolos = "".join(_SIMBOLO_MARCA_MTTO.get(clase, "●") for clase in clases)
+            titulo = " · ".join(_ETIQUETA_MARCA_MTTO.get(clase, clase) for clase in clases)
+            celdas.append(
+                f'<td class="{html.escape(principal)}" title="{html.escape(titulo)}">{html.escape(simbolos)}</td>'
+            )
+        cuerpo.append("<tr>" + "".join(celdas) + "</tr>")
+    if not cuerpo:
+        cuerpo.append(f'<tr><td class="base" colspan="{6 + len(dias)}">Sin actividades para los filtros seleccionados.</td></tr>')
+    return (
+        '<div class="cal-mtto-wrap"><table class="cal-mtto">'
+        f"<thead><tr>{cabeza_base}{cabeza_semanas}</tr><tr>{cabeza_dias}</tr></thead>"
+        f"<tbody>{''.join(cuerpo)}</tbody></table></div>"
+    )
+
+
+def _html_resumen_calendario_mtto(filas: list[dict]) -> str:
+    programados = [fila for fila in filas if fila.get("programado_mes")]
+    total = len(programados)
+    realizados = sum(1 for fila in programados if fila.get("realizado"))
+    pendientes = sum(1 for fila in programados if fila.get("pendiente"))
+    reprogramados = sum(1 for fila in programados if fila.get("reprogramado") or fila.get("vencido"))
+    tarjetas = (
+        ("Total programados", total),
+        ("Realizados", realizados),
+        ("Pendientes", pendientes),
+        ("Reprogramados/Vencidos", reprogramados),
+    )
+    piezas = "".join(
+        f'<div class="cal-mtto-card"><small>{html.escape(nombre)}</small><b>{valor}</b></div>'
+        for nombre, valor in tarjetas
+    )
+    leyenda = (
+        ("#166534", "Realizado (Verde)"),
+        ("#92400e", "Pendiente / Programado (Ámbar)"),
+        ("#1d4ed8", "Reprogramado / Fecha original movida (Azul)"),
+        ("#991b1b", "Vencido / Sin ejecutar (Rojo)"),
+        ("#0e7490", "Próximo ciclo estimado (Cian/Morado)"),
+    )
+    chips = "".join(
+        f'<span><i style="background:{color}"></i>{html.escape(texto)}</span>' for color, texto in leyenda
+    )
+    return f'<div class="cal-mtto-leyenda">{chips}</div><div class="cal-mtto-cards">{piezas}</div>'
+
+
+def _filtrar_filas_calendario_mtto(
+    filas: list[dict],
+    especialidad: str,
+    zona: str,
+    busqueda: str,
+) -> list[dict]:
+    mapa = {"Eléctricos": "electricos", "Instrumentos": "instrumentos", "UBM": "ubm"}
+    clave_esp = mapa.get(especialidad, "")
+    texto = _sin_acentos(str(busqueda or "")).casefold().strip()
+    texto_plano = clave_pozo_plana(busqueda)
+    salida = []
+    for fila in filas:
+        if clave_esp and fila.get("especialidad") != clave_esp:
+            continue
+        if zona in {"NORTE", "SUR"} and fila.get("zona") != zona:
+            continue
+        if texto:
+            blob = _sin_acentos(
+                " ".join(
+                    str(fila.get(campo) or "")
+                    for campo in ("ubicacion", "clave", "equipo", "actividad", "codigo")
+                )
+            ).casefold()
+            plano = clave_pozo_plana(
+                " ".join(str(fila.get(campo) or "") for campo in ("ubicacion", "clave", "equipo", "codigo"))
+            )
+            if texto not in blob and not (texto_plano and texto_plano in plano):
+                continue
+        salida.append(fila)
+    return salida
+
+
+def render_calendario_mantenimientos() -> None:
+    st.markdown(_estilo_calendario_mantenimientos(), unsafe_allow_html=True)
+    st.markdown('<div class="section-title">Calendario de mantenimientos</div>', unsafe_allow_html=True)
+    firmas = firmas_calendario_mantenimientos()
+    try:
+        actividades, resumen = cargar_actividades_calendario_mtto(firmas)
+    except Exception as exc:
+        st.error(f"No se pudieron leer los programas de mantenimiento: {exc}")
+        return
+    hoy = date.today()
+    meses = {(hoy.year, hoy.month)}
+    con_datos: set[tuple[int, int]] = set()
+    for item in actividades:
+        for campo in ("fecha", "fecha_ejecucion"):
+            dia = _fecha_calendario_mtto(item.get(campo))
+            if dia:
+                meses.add((dia.year, dia.month))
+                con_datos.add((dia.year, dia.month))
+        fecha = _fecha_calendario_mtto(item.get("fecha"))
+        base_ciclo = _fecha_calendario_mtto(item.get("fecha_ejecucion")) or fecha
+        _etiqueta, dias_ciclo = _frecuencia_calendario_mtto(
+            str(item.get("tipo") or ""),
+            str(item.get("actividad") or ""),
+        )
+        if base_ciclo and dias_ciclo:
+            proximo = base_ciclo + timedelta(days=dias_ciclo)
+            if 2020 <= proximo.year <= 2035:
+                meses.add((proximo.year, proximo.month))
+    try:
+        base = bitacora_con_fechas(cargar_bitacora())
+        if base is not None and not base.empty:
+            for valor in base.get("_fecha", pd.Series(dtype=object)).tolist():
+                dia = _fecha_calendario_mtto(valor)
+                if dia:
+                    meses.add((dia.year, dia.month))
+    except Exception:
+        pass
+    meses_orden = sorted(meses)
+    etiquetas = [f"{NOMBRES_MES[mes_n - 1]} {anio}" for anio, mes_n in meses_orden]
+    por_etiqueta = {f"{NOMBRES_MES[mes_n - 1]} {anio}": (anio, mes_n) for anio, mes_n in meses_orden}
+    if (hoy.year, hoy.month) in con_datos:
+        defecto = (hoy.year, hoy.month)
+    else:
+        anteriores = [par for par in con_datos if par <= (hoy.year, hoy.month)]
+        defecto = max(anteriores) if anteriores else (max(con_datos) if con_datos else (hoy.year, hoy.month))
+    etiqueta_defecto = f"{NOMBRES_MES[defecto[1] - 1]} {defecto[0]}"
+    if etiqueta_defecto not in por_etiqueta and etiquetas:
+        etiqueta_defecto = etiquetas[-1]
+    if st.session_state.get("cal_mtto_mes") not in etiquetas:
+        st.session_state["cal_mtto_mes"] = etiqueta_defecto
+    col_mes, col_esp, col_zona, col_busca = st.columns([1.1, 1.1, 0.9, 1.6])
+    with col_mes:
+        etiqueta = st.selectbox("Mes", etiquetas, key="cal_mtto_mes")
+    with col_esp:
+        especialidad = st.selectbox(
+            "Especialidad",
+            ["Todas", "Eléctricos", "Instrumentos", "UBM"],
+            key="cal_mtto_especialidad",
+        )
+    with col_zona:
+        zona = st.selectbox("Zona", ["Todas", "NORTE", "SUR"], key="cal_mtto_zona")
+    with col_busca:
+        busqueda = st.text_input("Ubicación / Pozo o Equipo", key="cal_mtto_busqueda")
+    anio_sel, mes_sel = por_etiqueta.get(etiqueta, defecto)
+    filas_mes = construir_filas_calendario_mtto(actividades, anio_sel, mes_sel, hoy)
+    filas = _filtrar_filas_calendario_mtto(filas_mes, especialidad, zona, busqueda)
+    st.markdown(_html_resumen_calendario_mtto(filas), unsafe_allow_html=True)
+    visibles = filas[:500]
+    dias = _dias_matriz_calendario_mtto(anio_sel, mes_sel, visibles)
+    st.markdown(_html_calendario_mantenimientos(visibles, dias), unsafe_allow_html=True)
+    fuentes = []
+    if resumen.get("libro"):
+        fuentes.append(f"archivo {resumen['libro']}")
+    if resumen.get("subidos"):
+        fuentes.append("programas cargados de Eléctricos, Instrumentos y UBM")
+    if resumen.get("complementarios"):
+        fuentes.append("programas de mantenimiento disponibles")
+    fuentes.append("actividades registradas o conciliadas en la bitácora")
+    st.caption(
+        f"{NOMBRES_MES[mes_sel - 1]} {anio_sel}. "
+        f"{len(filas)} actividades visibles"
+        + (f" de {len(filas_mes)} del mes" if len(filas) != len(filas_mes) else "")
+        + ". Fuentes: "
+        + ", ".join(fuentes)
+        + "."
+    )
+    if len(filas) > len(visibles):
+        st.caption(f"Se muestran las primeras {len(visibles)} filas. Acota la búsqueda para ver el resto.")
+    if not actividades:
+        st.info("No hay mantenimientos programados legibles para armar el calendario.")
+
+
 def render_historial_base_admin() -> None:
     st.markdown('<div class="section-title">Historial</div>', unsafe_allow_html=True)
     opciones = [
@@ -35840,6 +36994,7 @@ def render_historial_base_admin() -> None:
         "Bitácora General",
         "Edición de actividades",
         "Calendario de actividades",
+        "Calendario de mantenimientos",
     ]
     if st.session_state.get("historial_base_seccion") == "Calendario de Asistencia de Cuadrillas":
         st.session_state["historial_base_seccion"] = "Calendario de actividades"
@@ -35867,6 +37022,8 @@ def render_historial_base_admin() -> None:
         st.session_state["_origen_historial_bitacora"] = None
     if seccion == "Historial de OTs":
         render_historial_diario_ot()
+    elif seccion == "Calendario de mantenimientos":
+        render_calendario_mantenimientos()
     else:
         render_calendario_asistencia()
 
