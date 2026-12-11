@@ -9932,6 +9932,38 @@
       "tipo_insumo": "Consumible",
       "id": "d693c3d5bc",
       "registrado": "2026-12-11 15:15"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-10",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PA Aragón",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "e84dd7b708",
+      "registrado": "2026-12-11 15:22"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-10",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PA Aragón",
+      "insumo_id": "grasa",
+      "insumo": "Grasa",
+      "cantidad": 2.0,
+      "unidad": "Kg",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "815aac5a01",
+      "registrado": "2026-12-11 15:22"
     }
   ]
 }
