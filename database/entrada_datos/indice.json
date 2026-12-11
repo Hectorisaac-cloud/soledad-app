@@ -119,6 +119,20 @@
       ],
       "ubicacion": "BSI",
       "especialidad": "instrumentos"
+    },
+    "electricos__zona_norte": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Electrico 2026 (Skid- Trampas).xlsx",
+          "ruta": "database/entrada_datos/2026/12/electricos__zona_norte/Programa de Mantto Electrico 2026 (Skid- Trampas).xlsx",
+          "actualizado": "2026-12-11T04:15:00",
+          "actividades": 60,
+          "nota": "60 actividad(es) de Diciembre 2026 listas para NORTE.",
+          "ubicacion": "NORTE"
+        }
+      ],
+      "ubicacion": "NORTE",
+      "especialidad": "electricos"
     }
   }
 }
