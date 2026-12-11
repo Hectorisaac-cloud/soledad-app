@@ -161,6 +161,20 @@
       ],
       "ubicacion": "BSI",
       "especialidad": "electricos"
+    },
+    "electricos__bsni": {
+      "archivos": [
+        {
+          "nombre": "Programa de Mantto Electrico 2026 (Norte).xlsx",
+          "ruta": "database/entrada_datos/2026/12/electricos__bsni/Programa de Mantto Electrico 2026 (Norte).xlsx",
+          "actualizado": "2026-12-11T04:17:55",
+          "actividades": 42,
+          "nota": "42 actividad(es) de Diciembre 2026 listas para BSNI.",
+          "ubicacion": "BSNI"
+        }
+      ],
+      "ubicacion": "BSNI",
+      "especialidad": "electricos"
     }
   }
 }
