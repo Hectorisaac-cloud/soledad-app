@@ -30116,8 +30116,29 @@ def _slot_ubicacion_entrada(especialidad: str, ubicacion: str) -> str:
     return f"{especialidad}__{_slug_ubicacion_entrada(ubicacion)}"
 
 
+def _opciones_infraestructura_entrada() -> list[tuple[str, str]]:
+    """Nombres exactos del selector de ubicación de evidencia, con su archivo propio."""
+    opciones = []
+    for zona_id, respaldo in (
+        ("infra-norte", "NTE Infraestructura Norte"),
+        ("infra-sur", "SUR Infraestructura Sur"),
+    ):
+        etiqueta = etiqueta_macro_zona_oficial(zona_id) or respaldo
+        slot = _BLOQUES_INFRAESTRUCTURA_ENTRADA.get(etiqueta) or _BLOQUES_INFRAESTRUCTURA_ENTRADA.get(respaldo, "")
+        if etiqueta and slot:
+            opciones.append((etiqueta, slot))
+    return opciones
+
+
 def _slot_infraestructura_entrada(bloque: str) -> str:
-    return _BLOQUES_INFRAESTRUCTURA_ENTRADA.get(str(bloque or "").strip(), "")
+    texto = str(bloque or "").strip()
+    directo = _BLOQUES_INFRAESTRUCTURA_ENTRADA.get(texto, "")
+    if directo:
+        return directo
+    for etiqueta, slot in _opciones_infraestructura_entrada():
+        if etiqueta == texto:
+            return slot
+    return ""
 
 
 def _es_slot_infraestructura(slot: str) -> bool:
@@ -31079,19 +31100,27 @@ def _tarjeta_programa_infraestructura(mes_clave: str, anio: int, mes: int) -> No
             unsafe_allow_html=True,
         )
         st.caption(
-            "Programa de mantenimiento de las ubicaciones de infraestructura del catálogo de campo."
+            "Ubicaciones del catálogo de campo: NTE Infraestructura Norte y SUR Infraestructura Sur. "
+            "Cada una se elige por su nombre y guarda su propio programa del mes, "
+            "separado de Zona · NORTE, Zona · SUR y de las instalaciones."
         )
-        opciones = list(_BLOQUES_INFRAESTRUCTURA_ENTRADA)
+        opciones = _opciones_infraestructura_entrada()
+        if not opciones:
+            st.info("No están las ubicaciones de infraestructura del catálogo de campo.")
+            return
+        nombres = [nombre for nombre, _slot in opciones]
         clave_sel = f"entrada_infraestructura_{mes_clave}"
-        if st.session_state.get(clave_sel) not in opciones:
-            st.session_state[clave_sel] = opciones[0]
-        bloque = st.selectbox(
+        if st.session_state.get(clave_sel) not in nombres:
+            st.session_state[clave_sel] = nombres[0]
+        bloque = st.radio(
             "Selecciona la ubicación de infraestructura",
-            opciones,
+            nombres,
             key=clave_sel,
+            horizontal=True,
         )
+        slot = _slot_infraestructura_entrada(bloque)
         _panel_carga_entrada(
-            _slot_infraestructura_entrada(bloque),
+            slot,
             bloque,
             mes_clave,
             anio,
@@ -31099,8 +31128,8 @@ def _tarjeta_programa_infraestructura(mes_clave: str, anio: int, mes: int) -> No
             ubicacion=bloque,
         )
         partes = []
-        for nombre, slot in _BLOQUES_INFRAESTRUCTURA_ENTRADA.items():
-            archivos = _archivos_slot_entrada(mes_clave, slot)
+        for nombre, slot_nombre in opciones:
+            archivos = _archivos_slot_entrada(mes_clave, slot_nombre)
             partes.append(f"{nombre}: {'Cargado' if archivos else 'Pendiente'}")
         st.caption(" · ".join(partes))
 
@@ -33003,7 +33032,9 @@ def render_entrada_datos_admin(jornada: date | None = None) -> None:
         f"Mes seleccionado: {etiqueta_mes(mes_clave)}. "
         "Cada programa se guarda por separado. En eléctricos, cada zona e instalación conserva el suyo. "
         "En instrumentos, cada instalación conserva el suyo. "
-        "NTE Infraestructura Norte y SUR Infraestructura Sur conservan su propio archivo."
+        "Zona · NORTE y Zona · SUR son la carga eléctrica por zona. "
+        "NTE Infraestructura Norte y SUR Infraestructura Sur son ubicaciones del catálogo "
+        "y conservan su propio archivo."
     )
     arriba = st.columns(3)
     abajo = st.columns(2)
