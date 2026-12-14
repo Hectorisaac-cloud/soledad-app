@@ -10126,6 +10126,38 @@
       "destino_retirada": "Enviada a Taller de Reparación",
       "id": "b36b418648",
       "registrado": "2026-12-14 17:03"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-11",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 5.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "40299d2d01",
+      "registrado": "2026-12-14 17:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-11",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 4.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "ecacae0432",
+      "registrado": "2026-12-14 17:04"
     }
   ]
 }
