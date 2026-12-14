@@ -10158,6 +10158,40 @@
       "tipo_insumo": "Consumible",
       "id": "ecacae0432",
       "registrado": "2026-12-14 17:04"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-11",
+      "secuencia": "Act. 4",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PC",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "677236d7b1",
+      "registrado": "2026-12-14 17:07"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-11",
+      "secuencia": "Act. 4",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PC",
+      "insumo_id": "bomba-de-agua",
+      "insumo": "Bomba de agua",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "f1f544d97c",
+      "registrado": "2026-12-14 17:07"
     }
   ]
 }
