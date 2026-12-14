@@ -5765,6 +5765,15 @@ evidencia_fotografica_octubre/montaje/30-11-2026/05/06_129_2864.jpg
 evidencia_fotografica_octubre/montaje/30-11-2026/05/07_129_2871.jpg
 evidencia_fotografica_octubre/montaje/30-11-2026/05/08_129_2872.jpg
 evidencia_fotografica_octubre/montaje/30-11-2026/05/09_129_2874.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/01_1.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/02_100_1500.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/03_100_1503.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/04_100_1506.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/05_100_1508.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/06_100_1509.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/07_100_1511.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/08_100_1515.jpg
+evidencia_fotografica_octubre/retro excavadora/12-12-2026/01/09_100_1517.jpg
 evidencia_fotografica_octubre/soldadura/01-12-2026/01/01_124_2911.jpg
 evidencia_fotografica_octubre/soldadura/01-12-2026/01/02_124_2915.jpg
 evidencia_fotografica_octubre/soldadura/01-12-2026/01/03_124_2922.jpg
