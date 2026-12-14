@@ -10044,6 +10044,22 @@
       "tipo_insumo": "Consumible",
       "id": "ef65861123",
       "registrado": "2026-12-11 15:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-11",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "bandas-c-144",
+      "insumo": "Bandas C-144",
+      "cantidad": 3.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "f7be1ce6a2",
+      "registrado": "2026-12-14 15:34"
     }
   ]
 }
