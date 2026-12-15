@@ -6724,3 +6724,12 @@ evidencias/2026-12-14_Act5_164733/foto_4.jpg
 evidencias/2026-12-14_Act5_164733/foto_5.jpg
 evidencias/2026-12-14_Act5_164733/foto_6.jpg
 evidencias/2026-12-14_Act5_164733/foto_7.jpg
+evidencias/2026-12-14_Act6_165108/foto_1.jpg
+evidencias/2026-12-14_Act6_165108/foto_2.jpg
+evidencias/2026-12-14_Act6_165108/foto_3.jpg
+evidencias/2026-12-14_Act6_165108/foto_4.jpg
+evidencias/2026-12-14_Act6_165108/foto_5.jpg
+evidencias/2026-12-14_Act6_165108/foto_6.jpg
+evidencias/2026-12-14_Act6_165108/foto_7.jpg
+evidencias/2026-12-14_Act6_165108/foto_8.jpg
+evidencias/2026-12-14_Act6_165108/foto_9.jpg
