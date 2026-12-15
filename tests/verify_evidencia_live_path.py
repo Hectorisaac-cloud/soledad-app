@@ -27,19 +27,25 @@ def main() -> int:
     ).strip()
 
     checks = {
-        "has_interactive_gallery": "def renderizar_galeria_edicion_interactiva" in text,
-        "has_chip_renderer": "def _render_chips_edicion" in text,
-        "has_new_caption": "Quita con ✕ las fotos ya cargadas" in text,
+        "has_eliminar_button": 'st.button(\n                            "Eliminar"' in text
+        or '"Eliminar"' in text and "rev_ev_eliminar_" in text,
+        "has_eliminar_todas": "Eliminar todas las fotos" in text,
+        "no_old_replace_warning": "Las nuevas no reemplazan a las guardadas" not in text,
         "no_old_full_caption": "Se conservan al guardar; no se agregan más" not in text,
-        "edit_calls_keep_chips": '_render_chips_edicion(form_id, ocupadas_previas' in text,
         "edit_persists_discards": "persistir_fotos_edicion_registro" in text,
+        "edit_discards_one": "_descartar_foto_guardada_edicion" in text,
     }
 
     idx = text.find("def render_edicion_registro_bitacora")
-    chunk = text[idx : idx + 12000] if idx >= 0 else ""
+    chunk = text[idx : idx + 16000] if idx >= 0 else ""
     checks["edit_fn_found"] = idx >= 0
-    checks["edit_uses_con_evidencia_chips"] = (
-        "con_evidencia" in chunk and "_render_chips_edicion" in chunk
+    checks["edit_has_eliminar_under_photos"] = (
+        'key=f"rev_ev_eliminar_{form_id}_{firma}"' in chunk
+        or "rev_ev_eliminar_" in chunk
+    )
+    checks["edit_has_eliminar_todas"] = "Eliminar todas las fotos" in chunk
+    checks["edit_no_old_replace_warning"] = (
+        "Las nuevas no reemplazan a las guardadas" not in chunk
     )
 
     print(f"cwd={ROOT}")
@@ -52,8 +58,11 @@ def main() -> int:
     if failed:
         print("FAILED:", ", ".join(failed))
         return 1
-    print("LIVE PATH OK — this checkout is the remove-chips build.")
-    print("Litmus in UI: caption must say 'Quita con ✕', NOT 'Se conservan al guardar; no se agregan más'.")
+    print("LIVE PATH OK — Eliminar / Eliminar todas are in the Edición evidencia path.")
+    print(
+        "Litmus in UI: buttons «Eliminar» under each saved photo + «Eliminar todas las fotos»; "
+        "must NOT show «Las nuevas no reemplazan a las guardadas»."
+    )
     return 0
 
 

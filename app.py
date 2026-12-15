@@ -14444,50 +14444,94 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         st.markdown("---")
         st.markdown('<div class="section-title">📷 Evidencia fotográfica</div>', unsafe_allow_html=True)
         st.caption(
-            "Hasta 9 imágenes por actividad. Quita con ✕ las fotos ya cargadas para liberar cupo; "
-            "al pulsar Guardar se borran las descartadas y quedan solo las que conserves más las nuevas."
+            "Hasta 9 imágenes por actividad. Usa **Eliminar** / **Eliminar todas las fotos** para "
+            "liberar espacios; al pulsar Guardar se borran del disco las quitadas y quedan las que conserves "
+            "más las nuevas de «Cargar fotografías»."
         )
-        # 1) Chips + ✕ de lo ya guardado ANTES del uploader (visible con cupo lleno).
-        ocupadas_previas = list(fotos_guardadas[:MAX_FOTOS])
-        _render_chips_edicion(form_id, ocupadas_previas, [], [], clave_sufijo="keep")
-        huecos_foto = max(0, MAX_FOTOS - len(ocupadas_previas))
-        if huecos_foto <= 0 and ocupadas_previas:
-            st.info(
-                f"Este registro ya tiene {MAX_FOTOS} fotografías. Usa ✕ en cada archivo "
-                "(o «Quitar todas las guardadas») para liberar espacio antes de cargar más."
-            )
-        # 2) Uploader de nuevas.
+        fotos_guardadas = _fotos_conservadas_edicion(form_id)
+        huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
+        st.markdown(
+            f"**{len(fotos_guardadas)} de {MAX_FOTOS}** ocupados · "
+            f"{huecos_foto} libre(s) para cargar nuevas."
+        )
+        if fotos_guardadas:
+            if st.button(
+                "🗑️ Eliminar todas las fotos",
+                key=f"rev_ev_eliminar_todas_{form_id}",
+                type="secondary",
+                use_container_width=True,
+            ):
+                _descartar_todas_fotos_guardadas_edicion(form_id)
+                st.rerun()
+            for fila_foto in range(3):
+                columnas = st.columns(3, gap="small")
+                for col_i, col in enumerate(columnas):
+                    indice = fila_foto * 3 + col_i
+                    if indice >= len(fotos_guardadas):
+                        with col:
+                            st.markdown(
+                                f'<div class="foto-vacia">Foto {indice + 1}</div>',
+                                unsafe_allow_html=True,
+                            )
+                        continue
+                    ruta = fotos_guardadas[indice]
+                    nombre = os.path.basename(ruta) or f"foto_{indice + 1}.jpg"
+                    resuelta = resolver_ruta_foto(ruta) or (
+                        ruta if ruta and os.path.exists(ruta) else ""
+                    )
+                    firma = hashlib.sha1(
+                        f"{form_id}|{ruta}".encode("utf-8", errors="ignore")
+                    ).hexdigest()[:10]
+                    with col:
+                        if resuelta:
+                            st.image(resuelta, use_container_width=True)
+                        else:
+                            st.markdown(
+                                f'<div class="foto-vacia">No encontrada<br>{html.escape(nombre)}</div>',
+                                unsafe_allow_html=True,
+                            )
+                        st.caption(f"{indice + 1}. {nombre}")
+                        if st.button(
+                            "Eliminar",
+                            key=f"rev_ev_eliminar_{form_id}_{firma}",
+                            use_container_width=True,
+                            type="primary",
+                        ):
+                            _descartar_foto_guardada_edicion(form_id, ruta)
+                            st.rerun()
+        else:
+            st.caption("No hay fotografías guardadas en este registro. Puedes cargar hasta 9.")
+
+        # Recalcular cupo DESPUÉS de posibles eliminaciones en session_state.
+        fotos_guardadas = _fotos_conservadas_edicion(form_id)
+        huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
         archivos_foto = st.file_uploader(
             "Cargar fotografías",
             type=["png", "jpg", "jpeg", "webp"],
             accept_multiple_files=True,
             key=f"rev_fotos_{form_id}",
+            disabled=False,
         )
         if archivos_foto and huecos_foto <= 0:
             st.warning(
-                "No hay espacios libres. Quita alguna fotografía guardada con ✕ "
-                "para poder agregar nuevas."
+                "Cupo lleno (9/9). Primero pulsa **Eliminar** en alguna foto guardada "
+                "(o **Eliminar todas las fotos**) para liberar espacio; las nuevas no se agregan "
+                "hasta que haya huecos."
             )
         elif archivos_foto and len(limitar_fotos(archivos_foto)) > huecos_foto:
             st.warning(
-                f"Solo se agregarán las primeras {huecos_foto} imágenes nuevas. "
-                f"Quedan {len(ocupadas_previas)} guardada(s) en el registro."
+                f"Solo se agregarán las primeras {huecos_foto} imagen(es) nuevas "
+                f"({len(fotos_guardadas)} guardada(s) se conservan)."
             )
-        # 3) Nuevas efectivas + vista previa conjunta.
-        fotos_guardadas = list(ocupadas_previas)
         fotos_nuevas_efectivas = _nuevas_fotos_efectivas_edicion(
             form_id, archivos_foto, huecos_foto
         )
         if fotos_nuevas_efectivas:
-            st.markdown("**Nuevas a agregar al Guardar**")
-            _render_chips_edicion(
-                form_id,
-                [],
-                fotos_nuevas_efectivas,
-                archivos_foto,
-                clave_sufijo="new",
+            st.caption(
+                f"{len(fotos_nuevas_efectivas)} nueva(s) lista(s) para guardar "
+                f"junto con {len(fotos_guardadas)} conservada(s)."
             )
-        _render_preview_edicion(fotos_guardadas, fotos_nuevas_efectivas)
+            renderizar_galeria(fotos_nuevas_efectivas)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
 
     st.markdown("---")
