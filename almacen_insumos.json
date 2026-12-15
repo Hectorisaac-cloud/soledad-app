@@ -10760,6 +10760,22 @@
       "destino_retirada": "Enviada a Taller de Reparación",
       "id": "f25fd8ab7b",
       "registrado": "2026-12-15 16:19"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-14",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PSN",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "e75e620902",
+      "registrado": "2026-12-15 16:24"
     }
   ]
 }
