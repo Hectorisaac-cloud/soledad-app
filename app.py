@@ -8014,78 +8014,170 @@ def _agregar_ruta_foto(rutas: list[str], vistos: set[str], ruta: str, *, solo_ex
     rutas.append(resuelta or ruta_foto_persistente(texto) or texto)
 
 
+def _marcas_secuencia_evidencia(secuencia) -> set[str]:
+    """Tokens estrictos de secuencia para validar carpetas/rutas (nunca un dígito suelto)."""
+    numero = numero_secuencia_actividad(secuencia)
+    marcas: set[str] = set()
+    if numero is None:
+        texto = re.sub(r"[\s.]+", "", str(secuencia or "")).casefold()
+        if texto:
+            marcas.add(texto)
+        return marcas
+    marcas.add(f"act{int(numero)}")
+    marcas.add(f"act{int(numero):02d}")
+    marcas.add(f"{int(numero):02d}")
+    return marcas
+
+
+def _carpeta_stamp_coincide_secuencia(nombre_carpeta: str, dia: date, secuencia) -> bool:
+    """Acepta solo evidencias/YYYY-MM-DD_ActN_HHMMSS de ESTA secuencia."""
+    plano = re.sub(r"[\s.]+", "", str(nombre_carpeta or "")).casefold()
+    prefijo = dia.strftime("%Y-%m-%d").casefold()
+    if not plano.startswith(prefijo + "_"):
+        return False
+    resto = plano[len(prefijo) + 1 :]
+    for marca in _marcas_secuencia_evidencia(secuencia):
+        if resto == marca or resto.startswith(marca + "_"):
+            return True
+    return False
+
+
+def _ruta_foto_pertenece_actividad(
+    ruta: str,
+    *,
+    dia: date | None,
+    cuadrilla: str,
+    secuencia,
+    id_registro: str = "",
+) -> bool:
+    """True solo si la ruta apunta a la carpeta/ID de esta actividad, no a la jornada completa."""
+    texto = str(ruta or "").replace("\\", "/").strip()
+    if not texto:
+        return False
+    plano = texto.casefold()
+    rid = str(id_registro or "").strip()
+    if rid and rid.casefold() in plano:
+        return True
+    if isinstance(dia, date):
+        canon = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, secuencia).replace("\\", "/").casefold()
+        if canon and canon in plano:
+            return True
+        numero = numero_secuencia_actividad(secuencia)
+        if numero is not None:
+            dia_txt = dia.strftime("%d-%m-%Y").casefold()
+            crew = carpeta_cuadrilla_octubre(cuadrilla).replace("\\", "/").casefold()
+            for seq_txt in (f"{int(numero):02d}", str(int(numero))):
+                if f"/{crew}/{dia_txt}/{seq_txt}/" in f"/{plano}/" or plano.endswith(f"/{crew}/{dia_txt}/{seq_txt}"):
+                    return True
+        partes = plano.split("/")
+        for parte in partes:
+            if _carpeta_stamp_coincide_secuencia(parte, dia, secuencia):
+                return True
+            if rid and parte == rid.casefold():
+                return True
+            if parte == dia.strftime("%Y-%m-%d").casefold() and rid and rid.casefold() in plano:
+                return True
+    return False
+
+
+def _listar_imagenes_carpeta_evidencia(carpeta: str) -> list[str]:
+    if not carpeta or not os.path.isdir(carpeta):
+        return []
+    fotos: list[str] = []
+    vistos: set[str] = set()
+    try:
+        nombres = sorted(os.listdir(carpeta))
+    except OSError:
+        return []
+    for nombre in nombres:
+        ruta = os.path.join(carpeta, nombre)
+        if not os.path.isfile(ruta):
+            continue
+        if os.path.splitext(nombre)[1].lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
+            continue
+        _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
+    return fotos
+
+
 def _fotos_evidencias_legacy_registro(fila, dia: date | None = None) -> list[str]:
-    """Recupera fotos huérfanas en evidencias/YYYY-MM-DD/... o carpetas con sello de secuencia."""
+    """Solo carpetas ligadas al ID o al sello exacto de secuencia; nunca la jornada completa."""
     dia = dia or parsear_fecha_valor(fila.get("FECHA"))
     if not isinstance(dia, date) or not os.path.isdir(EVIDENCIAS_DIR):
         return []
-    halladas: list[str] = []
-    vistos: set[str] = set()
     rid = str(fila.get("ID_REGISTRO") or "").strip()
-    secuencia = numero_secuencia_actividad(fila.get("SECUENCIA"))
-    secuencia_txt = (
-        str(fila.get("SECUENCIA") or "").replace(" ", "").replace(".", "").strip()
-        if secuencia is None
-        else str(secuencia)
-    )
-    prefijos = [
-        os.path.join(EVIDENCIAS_DIR, dia.strftime("%Y-%m-%d")),
-        os.path.join(EVIDENCIAS_DIR, f"{dia.strftime('%Y-%m-%d')}_"),
-    ]
+    if rid and rid.casefold() in {"nan", "none", "<na>"}:
+        rid = ""
+    secuencia = fila.get("SECUENCIA")
     candidatos: list[str] = []
+    vistos_dir: set[str] = set()
+
+    def _agregar_dir(ruta: str) -> None:
+        if not ruta or not os.path.isdir(ruta):
+            return
+        clave = os.path.realpath(ruta).casefold()
+        if clave in vistos_dir:
+            return
+        vistos_dir.add(clave)
+        candidatos.append(ruta)
+
     if rid:
-        candidatos.append(os.path.join(EVIDENCIAS_DIR, dia.strftime("%Y-%m-%d"), rid))
+        _agregar_dir(os.path.join(EVIDENCIAS_DIR, dia.strftime("%Y-%m-%d"), rid))
+        _agregar_dir(os.path.join(EVIDENCIAS_DIR, rid))
     try:
         for nombre in os.listdir(EVIDENCIAS_DIR):
             ruta = os.path.join(EVIDENCIAS_DIR, nombre)
             if not os.path.isdir(ruta):
                 continue
             if rid and nombre == rid:
-                candidatos.append(ruta)
-            if nombre.startswith(dia.strftime("%Y-%m-%d")) and secuencia_txt and secuencia_txt in nombre.replace(" ", ""):
-                candidatos.append(ruta)
-            if nombre == dia.strftime("%Y-%m-%d"):
-                if rid:
-                    candidatos.append(os.path.join(ruta, rid))
-                candidatos.append(ruta)
+                _agregar_dir(ruta)
+            if _carpeta_stamp_coincide_secuencia(nombre, dia, secuencia):
+                _agregar_dir(ruta)
     except OSError:
         pass
+    halladas: list[str] = []
+    vistos: set[str] = set()
     for carpeta in candidatos:
-        if not os.path.isdir(carpeta):
-            continue
-        try:
-            nombres = sorted(os.listdir(carpeta))
-        except OSError:
-            continue
-        for nombre in nombres:
-            ruta = os.path.join(carpeta, nombre)
-            if not os.path.isfile(ruta):
-                continue
-            if os.path.splitext(nombre)[1].lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
-                continue
+        for ruta in _listar_imagenes_carpeta_evidencia(carpeta):
             _agregar_ruta_foto(halladas, vistos, ruta, solo_existente=True)
         if halladas:
             break
-    del prefijos
     return halladas
 
 
 def rutas_fotos_fila(fila) -> list[str]:
+    """Rutas de ESTA actividad: columnas Excel propias, carpeta de secuencia e ID/sello estricto."""
     rutas: list[str] = []
     vistos: set[str] = set()
+    dia = parsear_fecha_valor(fila.get("FECHA"))
+    cuadrilla = str(fila.get("CUADRILLA") or "")
+    secuencia = fila.get("SECUENCIA")
+    rid = str(fila.get("ID_REGISTRO") or "").strip()
+    if rid.casefold() in {"nan", "none", "<na>"}:
+        rid = ""
+
+    def _aceptar_ruta_excel(ruta: str) -> bool:
+        if not ruta or ruta.casefold() in {"nan", "none", "<na>"}:
+            return False
+        return _ruta_foto_pertenece_actividad(
+            ruta,
+            dia=dia,
+            cuadrilla=cuadrilla,
+            secuencia=secuencia,
+            id_registro=rid,
+        )
+
     for col in COLUMNAS_FOTOS:
-        _agregar_ruta_foto(rutas, vistos, fila.get(col))
+        ruta = str(fila.get(col) or "").strip()
+        if _aceptar_ruta_excel(ruta):
+            _agregar_ruta_foto(rutas, vistos, ruta)
     extra = str(fila.get("FOTOS") or "").strip()
     if extra:
         for parte in extra.split("|"):
-            _agregar_ruta_foto(rutas, vistos, parte)
-    dia = parsear_fecha_valor(fila.get("FECHA"))
+            ruta = parte.strip()
+            if _aceptar_ruta_excel(ruta):
+                _agregar_ruta_foto(rutas, vistos, ruta)
     if dia is not None:
-        for ruta in fotos_evidencia_octubre_secuencia(
-            str(fila.get("CUADRILLA") or ""),
-            dia,
-            fila.get("SECUENCIA"),
-        ):
+        for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, secuencia):
             _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
         for ruta in _fotos_evidencias_legacy_registro(fila, dia):
             _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
@@ -18872,10 +18964,11 @@ def _cerrar_cuadrilla_ot() -> None:
 
 
 def fotos_actividad_ot(fila, dia: date, cuadrilla: str) -> list[str]:
-    """Une carpeta canónica, rutas del Excel y evidencias legacy; solo archivos existentes."""
+    """Fotos estrictas de ESTA actividad (fecha+cuadrilla+secuencia/ID). Sin fallback de jornada."""
     fotos: list[str] = []
     vistos: set[str] = set()
-    for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, fila.get("SECUENCIA")):
+    secuencia = fila.get("SECUENCIA")
+    for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, secuencia):
         _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
     if fotos:
         return fotos
