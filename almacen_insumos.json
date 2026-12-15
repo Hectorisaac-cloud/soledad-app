@@ -10612,6 +10612,24 @@
       "tipo_insumo": "Consumible",
       "id": "c4e53b595c",
       "registrado": "2026-12-15 16:05"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-14",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PA Aragón",
+      "insumo_id": "alternador",
+      "insumo": "Alternador",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "37c0289b3e",
+      "registrado": "2026-12-15 16:09"
     }
   ]
 }
