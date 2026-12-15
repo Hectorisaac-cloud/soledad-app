@@ -8055,28 +8055,34 @@ def _ruta_foto_pertenece_actividad(
     if not texto:
         return False
     plano = texto.casefold()
+    plano_slash = f"/{plano.strip('/')}/"
     rid = str(id_registro or "").strip()
-    if rid and rid.casefold() in plano:
+    rid_cf = rid.casefold() if rid and rid.casefold() not in {"nan", "none", "<na>"} else ""
+    if rid_cf and (f"/{rid_cf}/" in plano_slash or plano.rstrip("/").endswith(f"/{rid_cf}") or plano == rid_cf):
         return True
-    if isinstance(dia, date):
-        canon = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, secuencia).replace("\\", "/").casefold()
-        if canon and canon in plano:
+    if not isinstance(dia, date):
+        return False
+    numero = numero_secuencia_actividad(secuencia)
+    # Sin secuencia ni ID no se puede atribuir la foto a ESTA actividad.
+    if numero is None and not rid_cf:
+        return False
+    if numero is not None:
+        canon = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, numero).replace("\\", "/").casefold()
+        if canon:
+            canon_slash = f"/{canon.strip('/')}/"
+            if canon_slash in plano_slash or plano.rstrip("/").endswith(f"/{canon.strip('/')}"):
+                return True
+        dia_txt = dia.strftime("%d-%m-%Y").casefold()
+        crew = carpeta_cuadrilla_octubre(cuadrilla).replace("\\", "/").casefold()
+        for seq_txt in (f"{int(numero):02d}", str(int(numero))):
+            marca = f"/{crew}/{dia_txt}/{seq_txt}/"
+            if marca in plano_slash or plano.rstrip("/").endswith(f"/{crew}/{dia_txt}/{seq_txt}"):
+                return True
+    for parte in plano.split("/"):
+        if numero is not None and _carpeta_stamp_coincide_secuencia(parte, dia, numero):
             return True
-        numero = numero_secuencia_actividad(secuencia)
-        if numero is not None:
-            dia_txt = dia.strftime("%d-%m-%Y").casefold()
-            crew = carpeta_cuadrilla_octubre(cuadrilla).replace("\\", "/").casefold()
-            for seq_txt in (f"{int(numero):02d}", str(int(numero))):
-                if f"/{crew}/{dia_txt}/{seq_txt}/" in f"/{plano}/" or plano.endswith(f"/{crew}/{dia_txt}/{seq_txt}"):
-                    return True
-        partes = plano.split("/")
-        for parte in partes:
-            if _carpeta_stamp_coincide_secuencia(parte, dia, secuencia):
-                return True
-            if rid and parte == rid.casefold():
-                return True
-            if parte == dia.strftime("%Y-%m-%d").casefold() and rid and rid.casefold() in plano:
-                return True
+        if rid_cf and parte == rid_cf:
+            return True
     return False
 
 
@@ -8144,13 +8150,13 @@ def _fotos_evidencias_legacy_registro(fila, dia: date | None = None) -> list[str
     return halladas
 
 
-def rutas_fotos_fila(fila) -> list[str]:
+def rutas_fotos_fila(fila, secuencia=None) -> list[str]:
     """Rutas de ESTA actividad: columnas Excel propias, carpeta de secuencia e ID/sello estricto."""
     rutas: list[str] = []
     vistos: set[str] = set()
     dia = parsear_fecha_valor(fila.get("FECHA"))
     cuadrilla = str(fila.get("CUADRILLA") or "")
-    secuencia = fila.get("SECUENCIA")
+    seq = secuencia if secuencia is not None else fila.get("SECUENCIA")
     rid = str(fila.get("ID_REGISTRO") or "").strip()
     if rid.casefold() in {"nan", "none", "<na>"}:
         rid = ""
@@ -8162,7 +8168,7 @@ def rutas_fotos_fila(fila) -> list[str]:
             ruta,
             dia=dia,
             cuadrilla=cuadrilla,
-            secuencia=secuencia,
+            secuencia=seq,
             id_registro=rid,
         )
 
@@ -8177,9 +8183,17 @@ def rutas_fotos_fila(fila) -> list[str]:
             if _aceptar_ruta_excel(ruta):
                 _agregar_ruta_foto(rutas, vistos, ruta)
     if dia is not None:
-        for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, secuencia):
+        for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, seq):
             _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
-        for ruta in _fotos_evidencias_legacy_registro(fila, dia):
+        # Legacy solo con la secuencia efectiva (evita cruces si SECUENCIA en Excel viene vacía).
+        fila_legacy = fila
+        if secuencia is not None:
+            try:
+                fila_legacy = fila.copy()
+                fila_legacy["SECUENCIA"] = seq
+            except Exception:
+                fila_legacy = fila
+        for ruta in _fotos_evidencias_legacy_registro(fila_legacy, dia):
             _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
     return rutas
 
@@ -15579,9 +15593,10 @@ def reportes_cuadrilla_en_fecha(df: pd.DataFrame | None, dia: date, cuadrilla: s
     for fila in filas_secuencia_historial(bloque):
         nombre = str(fila.get("CUADRILLA") or cuadrilla).strip() or cuadrilla
         fotos = [
-            str(ruta).replace("\\", "/")
+            resuelta
             for ruta in fotos_actividad_ot(fila, dia, nombre)
-            if ruta and os.path.isfile(str(ruta))
+            for resuelta in [resolver_ruta_foto(ruta)]
+            if resuelta
         ]
         descripcion = texto_visible(
             fila.get("DESCRIPCION DE LA ACTIVIDAD") or fila.get("DESCRIPCIÓN DE LA ACTIVIDAD"),
@@ -18963,26 +18978,32 @@ def _cerrar_cuadrilla_ot() -> None:
     st.session_state.ot_cuadrilla_nombre = ""
 
 
-def fotos_actividad_ot(fila, dia: date, cuadrilla: str) -> list[str]:
+def fotos_actividad_ot(fila, dia: date, cuadrilla: str, secuencia=None) -> list[str]:
     """Fotos estrictas de ESTA actividad (fecha+cuadrilla+secuencia/ID). Sin fallback de jornada."""
     fotos: list[str] = []
     vistos: set[str] = set()
-    secuencia = fila.get("SECUENCIA")
-    for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, secuencia):
+    seq = secuencia if secuencia is not None else fila.get("SECUENCIA")
+    for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, seq):
         _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
     if fotos:
         return fotos
-    for ruta in rutas_fotos_fila(fila):
+    for ruta in rutas_fotos_fila(fila, secuencia=seq):
         _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
     return fotos
 
 
-def render_grid_evidencia_actividad(fotos: list[str], *, compacta: bool = False) -> None:
+def render_grid_evidencia_actividad(
+    fotos: list[str],
+    *,
+    compacta: bool = False,
+    etiqueta: str = "",
+) -> None:
     visibles = []
     for ruta in fotos or []:
         resuelta = resolver_ruta_foto(ruta)
         if resuelta:
             visibles.append(resuelta)
+    prefijo = f"{etiqueta} · " if etiqueta else ""
     if compacta:
         st.markdown('<div class="ot-act-sec">Evidencia</div>', unsafe_allow_html=True)
         if not visibles:
@@ -18991,7 +19012,7 @@ def render_grid_evidencia_actividad(fotos: list[str], *, compacta: bool = False)
                 unsafe_allow_html=True,
             )
             return
-        st.caption(f"{len(visibles)} fotografía(s) de esta actividad.")
+        st.caption(f"{prefijo}{len(visibles)} fotografía(s) de esta actividad.")
         for inicio in range(0, len(visibles), 2):
             columnas = st.columns(2, gap="small")
             for col, ruta in zip(columnas, visibles[inicio : inicio + 2]):
@@ -19000,13 +19021,13 @@ def render_grid_evidencia_actividad(fotos: list[str], *, compacta: bool = False)
                         st.image(ruta, width="stretch")
                     except Exception:
                         st.caption(f"No se pudo mostrar {os.path.basename(ruta)}")
-                    st.caption(os.path.basename(ruta))
+                    st.caption(f"{prefijo}{os.path.basename(ruta)}" if etiqueta else os.path.basename(ruta))
         return
     st.markdown("**Evidencia fotográfica**")
     if not visibles:
-        st.caption("Sin fotografías para esta secuencia.")
+        st.caption("Sin fotografías")
         return
-    st.caption(f"{len(visibles)} fotografía(s) de esta actividad.")
+    st.caption(f"{prefijo}{len(visibles)} fotografía(s) de esta actividad.")
     for inicio in range(0, len(visibles), 3):
         columnas = st.columns(3, gap="small")
         for col, ruta in zip(columnas, visibles[inicio : inicio + 3]):
@@ -19015,7 +19036,7 @@ def render_grid_evidencia_actividad(fotos: list[str], *, compacta: bool = False)
                     st.image(ruta, width="stretch")
                 except Exception:
                     st.caption(f"No se pudo mostrar {os.path.basename(ruta)}")
-                st.caption(os.path.basename(ruta))
+                st.caption(f"{prefijo}{os.path.basename(ruta)}" if etiqueta else os.path.basename(ruta))
 
 
 def _html_materiales_actividad(materiales: str) -> str:
@@ -19167,7 +19188,7 @@ def render_actividad_cuadrilla_ot(
         fila["COMENTARIOS"] if "COMENTARIOS" in getattr(fila, "index", []) else fila.get("OBSERVACIÓN REVISIÓN")
     )
     materiales = consumibles_de_fila(fila) or "Sin materiales registrados"
-    fotos = fotos_actividad_ot(fila, dia, cuadrilla)
+    fotos = fotos_actividad_ot(fila, dia, cuadrilla, secuencia=numero)
     if comentarios:
         bloque_comentarios = (
             '<div class="ot-act-nota"><div class="k">Comentarios</div>'
@@ -19204,7 +19225,11 @@ def render_actividad_cuadrilla_ot(
             """,
             unsafe_allow_html=True,
         )
-        render_grid_evidencia_actividad(fotos, compacta=True)
+        render_grid_evidencia_actividad(
+            fotos,
+            compacta=True,
+            etiqueta=f"#{int(numero):02d}",
+        )
 
 
 def render_desglose_cuadrilla_ot(
@@ -21538,6 +21563,7 @@ def carpeta_cuadrilla_octubre(cuadrilla: str) -> str:
 
 
 def carpeta_evidencia_octubre_secuencia(cuadrilla: str, dia: date, secuencia) -> str:
+    """Carpeta por fecha+cuadrilla+secuencia. Sin número válido no hay carpeta compartida de lectura."""
     numero = numero_secuencia_actividad(secuencia)
     secuencia_txt = f"{numero:02d}" if numero is not None else "sin-secuencia"
     return os.path.join(
@@ -21549,36 +21575,36 @@ def carpeta_evidencia_octubre_secuencia(cuadrilla: str, dia: date, secuencia) ->
 
 
 def fotos_evidencia_octubre_secuencia(cuadrilla: str, dia: date, secuencia) -> list[str]:
-    base = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, secuencia)
-    candidatos = [base]
+    """Solo lista la carpeta de ESTA secuencia numerada. Nunca el lote del día ni sin-secuencia."""
     numero = numero_secuencia_actividad(secuencia)
-    if numero is not None:
-        alterna = os.path.join(os.path.dirname(base), str(numero))
-        if alterna not in candidatos:
-            candidatos.append(alterna)
+    if numero is None:
+        return []
+    base = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, numero)
+    candidatos = [base, os.path.join(os.path.dirname(base), str(int(numero)))]
     fotos = []
+    vistos: set[str] = set()
     for carpeta in candidatos:
         if not os.path.isdir(carpeta):
             continue
-        for nombre in sorted(os.listdir(carpeta)):
-            ruta = os.path.join(carpeta, nombre)
-            if not os.path.isfile(ruta):
-                continue
-            if os.path.splitext(nombre)[1].lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
-                continue
-            fotos.append(ruta.replace("\\", "/"))
+        for ruta in _listar_imagenes_carpeta_evidencia(carpeta):
+            _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
         if fotos:
             break
     return fotos
 
 
 def render_bloque_fotos_secuencia(cuadrilla: str, dia: date, secuencia) -> bool:
-    carpeta = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, secuencia).replace("\\", "/")
-    fotos = fotos_evidencia_octubre_secuencia(cuadrilla, dia, secuencia)
+    numero = numero_secuencia_actividad(secuencia)
+    if numero is None:
+        st.markdown("##### Evidencia fotográfica de esta secuencia")
+        st.info("Sin fotografías")
+        return False
+    carpeta = carpeta_evidencia_octubre_secuencia(cuadrilla, dia, numero).replace("\\", "/")
+    fotos = fotos_evidencia_octubre_secuencia(cuadrilla, dia, numero)
     st.markdown("##### Evidencia fotográfica de esta secuencia")
     st.caption(f"`{carpeta}/`")
     if not fotos:
-        st.info("Esta secuencia no tiene fotografías en su carpeta.")
+        st.info("Sin fotografías")
         return False
     st.success(f"{len(fotos)} fotografía(s) de esta secuencia.")
     for inicio in range(0, len(fotos), 3):
@@ -21777,7 +21803,6 @@ def render_reporte_cuadrilla(dia: date, cuadrilla: str, df_dia: pd.DataFrame) ->
     indice = opciones.index(secuencia_elegida)
     fila = filas[indice]
     materiales = materiales_de_filas([fila])
-    evidencias = fotos_de_filas([fila])
     sec = texto_secuencia_limpio(fila.get("SECUENCIA")) or str(indice + 1)
     ubicacion = etiqueta_ubicacion_fila(fila) or texto_visible(
         fila.get("UBICACIÓN") or fila.get("EQUIPO/UBICACIÓN") or fila.get("SECTOR") or fila.get("POZO")
@@ -21904,42 +21929,22 @@ def render_reporte_cuadrilla(dia: date, cuadrilla: str, df_dia: pd.DataFrame) ->
 
     with tab_ev:
         st.markdown("##### Galería de evidencia fotográfica de la actividad")
-        st.caption("Fotos de esta secuencia, leídas desde evidencia_fotografica_octubre.")
-        encontro_octubre = render_bloque_fotos_secuencia(
-            str(fila.get("CUADRILLA") or cuadrilla), dia, fila.get("SECUENCIA")
+        st.caption(
+            "Solo fotos vinculadas a esta secuencia (fecha + cuadrilla + SECUENCIA/ID). "
+            "No se reutiliza el lote del día."
         )
-        lote_slots = [] if encontro_octubre else slots_evidencia_cuadrilla(cuadrilla, dia)
-        lote_dia = [] if encontro_octubre else fotos_evidencia_cuadrilla(cuadrilla, dia)
-        if encontro_octubre:
-            pass
-        elif any(lote_slots):
-            st.success(
-                f"La cuadrilla ya tiene {len(lote_dia)} foto(s) del {dia.strftime('%d/%m/%Y')} "
-                f"en `{carpeta_evidencia_cuadrilla_dia(cuadrilla, dia).replace(chr(92), '/')}`."
-            )
-            render_galeria_reporte(
-                [{"ruta": ruta, "descripcion": f"Foto {i}"} for i, ruta in enumerate(lote_slots, start=1)]
-            )
-        elif lote_dia:
-            st.success(
-                f"La cuadrilla ya tiene {len(lote_dia)} foto(s) del {dia.strftime('%d/%m/%Y')} "
-                f"en `{carpeta_evidencia_cuadrilla_dia(cuadrilla, dia).replace(chr(92), '/')}`."
-            )
-            render_galeria_reporte(
-                [{"ruta": ruta, "descripcion": os.path.basename(ruta)} for ruta in lote_dia]
-            )
-        if not encontro_octubre:
-            slots_seq = slots_fotos_fila(fila)
-            if any(slots_seq):
-                st.markdown("##### Fotos de esta secuencia")
-                render_galeria_reporte(
-                    [{"ruta": ruta, "descripcion": f"Foto {i}"} for i, ruta in enumerate(slots_seq, start=1)]
-                )
-            elif evidencias:
-                st.markdown("##### Fotos de esta secuencia")
-                render_galeria_reporte(evidencias)
-            elif not lote_dia and not any(lote_slots):
-                st.warning("Aún no hay fotografías cargadas para esta secuencia.")
+        seq_num = numero_secuencia_actividad(fila.get("SECUENCIA")) or (indice + 1)
+        fotos_seq = fotos_actividad_ot(
+            fila,
+            dia,
+            str(fila.get("CUADRILLA") or cuadrilla),
+            secuencia=seq_num,
+        )
+        render_grid_evidencia_actividad(
+            fotos_seq,
+            compacta=False,
+            etiqueta=f"#{int(seq_num):02d}",
+        )
         df_base = cargar_bitacora()
         idx_reg = fila.name
         if idx_reg in df_base.index:
@@ -22130,8 +22135,13 @@ def actividades_reporte_fotografico(inicio: date, fin: date) -> list[dict]:
         else:
             avance = avance_texto(fila.get("AVANCE"))
         horas = horas_texto(fila.get("HORAS DE EJECUCION"))
-        fotos = [ruta for ruta in rutas_fotos_fila(fila) if resolver_ruta_foto(ruta)]
-        fotos = [resolver_ruta_foto(ruta) for ruta in fotos]
+        seq_lookup = secuencia or fila.get("SECUENCIA")
+        fotos = [
+            resuelta
+            for ruta in fotos_actividad_ot(fila, dia, cuadrilla_bruta, secuencia=seq_lookup)
+            for resuelta in [resolver_ruta_foto(ruta)]
+            if resuelta
+        ]
         actividades.append(
             {
                 "fecha": dia,
