@@ -14481,17 +14481,13 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
     archivos_foto = []
     fotos_nuevas_efectivas: list = []
     if con_evidencia:
-        # Evidencia ANTES de insumos: los botones Eliminar quedan arriba, visibles de inmediato.
+        # Evidencia ANTES de insumos: botón de borrado total bien visible.
         st.markdown("---")
         st.markdown('<div class="section-title">📷 Evidencia fotográfica</div>', unsafe_allow_html=True)
-        st.info(
-            f"BUILD-ELIMINAR · registro {idx} · "
-            "Cada foto tiene botón **Eliminar**; también **Eliminar todas las fotos**. "
-            "Al quitar una, baja el contador y puedes cargar otra en «Cargar fotografías»."
-        )
         st.caption(
-            "Hasta 9 imágenes. Eliminar libera el cupo al instante (antes de Guardar). "
-            "Guardar aplica el borrado en disco y deja solo las que conserves + las nuevas."
+            "Hasta 9 imágenes. Usa **Borrar imágenes cargadas** para vaciar el registro de inmediato "
+            "y liberar los 9 espacios; también puedes quitar fotos una por una con **Eliminar**. "
+            "Al Guardar se aplican el borrado en disco y las nuevas de «Cargar fotografías»."
         )
         fotos_guardadas = _fotos_conservadas_edicion(idx=idx)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
@@ -14499,15 +14495,25 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
             f"**{len(fotos_guardadas)} de {MAX_FOTOS}** ocupados · "
             f"{huecos_foto} libre(s) para cargar nuevas."
         )
+        # Botón principal siempre visible en el bloque (aunque no haya fotos, queda claro el control).
+        borrar_todas = st.button(
+            "Borrar imágenes cargadas",
+            key=f"rev_ev_borrar_imagenes_cargadas_{idx}",
+            type="primary",
+            use_container_width=True,
+            disabled=not bool(fotos_guardadas),
+            help="Vacía las fotografías ya guardadas de este registro y libera los 9 espacios.",
+        )
+        if borrar_todas:
+            _descartar_todas_fotos_guardadas_edicion(idx=idx)
+            # Fuerza un uploader limpio en el siguiente rerun.
+            st.session_state.pop(f"rev_fotos_idx_{idx}_{ver}", None)
+            st.rerun()
+
+        fotos_guardadas = _fotos_conservadas_edicion(idx=idx)
+        huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
         if fotos_guardadas:
-            if st.button(
-                "🗑️ Eliminar todas las fotos",
-                key=f"rev_ev_eliminar_todas_idx_{idx}",
-                type="primary",
-                use_container_width=True,
-            ):
-                _descartar_todas_fotos_guardadas_edicion(idx=idx)
-                st.rerun()
+            st.caption("Fotos guardadas (puedes quitarlas una por una):")
             for fila_foto in range(3):
                 columnas = st.columns(3, gap="small")
                 for col_i, col in enumerate(columnas):
@@ -14540,12 +14546,13 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
                             "Eliminar",
                             key=f"rev_ev_eliminar_idx_{idx}_{firma}_{indice}",
                             use_container_width=True,
-                            type="primary",
                         ):
                             _descartar_foto_guardada_edicion(ruta=ruta, idx=idx)
                             st.rerun()
         else:
-            st.success("Cupo libre: no hay fotos guardadas. Puedes cargar hasta 9.")
+            st.success(
+                "0 fotos guardadas · 9 espacios libres. Ya puedes subir nuevas en «Cargar fotografías»."
+            )
 
         fotos_guardadas = _fotos_conservadas_edicion(idx=idx)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
@@ -14558,8 +14565,8 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         )
         if archivos_foto and huecos_foto <= 0:
             st.warning(
-                "Cupo lleno (9/9). Pulsa **Eliminar** en una foto de arriba "
-                "(o **Eliminar todas las fotos**) para liberar espacio."
+                "Cupo lleno (9/9). Pulsa **Borrar imágenes cargadas** "
+                "(o **Eliminar** en alguna foto) para liberar espacio."
             )
         elif archivos_foto and len(limitar_fotos(archivos_foto)) > huecos_foto:
             st.warning(

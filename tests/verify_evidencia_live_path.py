@@ -28,15 +28,17 @@ def main() -> int:
     chunk = text[idx : idx + 20000] if idx >= 0 else ""
 
     checks = {
-        "has_build_banner": "BUILD-ELIMINAR" in chunk,
-        "has_eliminar_todas": "Eliminar todas las fotos" in chunk,
-        "has_eliminar_btn_key": "rev_ev_eliminar_idx_" in chunk,
+        "has_borrar_imagenes_cargadas": 'st.button(\n            "Borrar imágenes cargadas"' in chunk
+        or '"Borrar imágenes cargadas"' in chunk,
+        "has_borrar_key": "rev_ev_borrar_imagenes_cargadas_" in chunk,
+        "has_eliminar_one": "rev_ev_eliminar_idx_" in chunk,
         "evidencia_before_insumos": chunk.find("Evidencia fotográfica") < chunk.find(
             "Insumos utilizados"
         ),
         "stable_keep_key": "_clave_estado_fotos_registro" in text,
         "no_old_replace_warning": "Las nuevas no reemplazan a las guardadas" not in text,
         "no_old_full_caption": "Se conservan al guardar; no se agregan más" not in text,
+        "no_old_9_block_only": "Este registro ya tiene 9 fotografías. Las nuevas no reemplazan" not in text,
         "persist_on_guardar": "persistir_fotos_edicion_registro" in chunk,
     }
 
@@ -52,7 +54,7 @@ def main() -> int:
         print("FAILED:", ", ".join(failed))
         return 1
     print("LIVE PATH OK")
-    print("Litmus: banner BUILD-ELIMINAR + Eliminar under each photo, above Insumos.")
+    print('Litmus: botón exacto «Borrar imágenes cargadas» + Eliminar por foto, above Insumos.')
     return 0
 
 
