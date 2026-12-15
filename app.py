@@ -7807,6 +7807,128 @@ def limitar_fotos(archivos: list | None) -> list:
     return list(archivos)[:MAX_FOTOS]
 
 
+_MAX_LADO_FOTO_EVIDENCIA = 1600
+_CALIDAD_JPEG_EVIDENCIA = 82
+
+
+def _bytes_de_archivo_subido(archivo) -> bytes:
+    """Lee el contenido sin agotar el cursor del UploadedFile cuando es posible."""
+    if archivo is None:
+        return b""
+    if hasattr(archivo, "getvalue"):
+        try:
+            return archivo.getvalue() or b""
+        except Exception:
+            pass
+    if hasattr(archivo, "read"):
+        posicion = None
+        if hasattr(archivo, "tell") and hasattr(archivo, "seek"):
+            try:
+                posicion = archivo.tell()
+            except Exception:
+                posicion = None
+        try:
+            contenido = archivo.read() or b""
+        except Exception:
+            contenido = b""
+        if posicion is not None:
+            try:
+                archivo.seek(posicion)
+            except Exception:
+                pass
+        return contenido
+    return b""
+
+
+def _comprimir_bytes_evidencia(contenido: bytes, nombre: str = "") -> tuple[bytes, str]:
+    """Reduce peso/memoria de la evidencia. Si falla, conserva el original."""
+    extension = os.path.splitext(str(nombre or ""))[1].lower() or ".jpg"
+    if extension not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
+        extension = ".jpg"
+    if not contenido:
+        return b"", ".jpg"
+    try:
+        from PIL import Image, ImageOps
+    except Exception:
+        return contenido, extension
+    try:
+        with Image.open(io.BytesIO(contenido)) as imagen:
+            imagen = ImageOps.exif_transpose(imagen)
+            if imagen.mode not in {"RGB", "L"}:
+                imagen = imagen.convert("RGB")
+            elif imagen.mode == "L":
+                imagen = imagen.convert("RGB")
+            ancho, alto = imagen.size
+            mayor = max(ancho, alto)
+            if mayor > _MAX_LADO_FOTO_EVIDENCIA:
+                escala = _MAX_LADO_FOTO_EVIDENCIA / float(mayor)
+                imagen = imagen.resize(
+                    (max(1, int(ancho * escala)), max(1, int(alto * escala))),
+                    Image.Resampling.LANCZOS,
+                )
+            salida = io.BytesIO()
+            imagen.save(salida, format="JPEG", quality=_CALIDAD_JPEG_EVIDENCIA, optimize=True)
+            comprimido = salida.getvalue()
+            if comprimido and len(comprimido) < len(contenido):
+                return comprimido, ".jpg"
+            if comprimido:
+                return comprimido, ".jpg"
+    except Exception:
+        return contenido, extension
+    return contenido, extension
+
+
+def ruta_foto_persistente(ruta: str) -> str:
+    """Guarda rutas relativas al proyecto para que sobrevivan reinicios y cambios de cwd."""
+    texto = str(ruta or "").replace("\\", "/").strip()
+    if not texto or texto.casefold() in {"nan", "none", "<na>"}:
+        return ""
+    try:
+        absoluta = texto if os.path.isabs(texto) or (len(texto) > 2 and texto[1] == ":") else os.path.join(
+            persistencia.RAIZ, texto.replace("/", os.sep)
+        )
+        relativa = os.path.relpath(absoluta, persistencia.RAIZ).replace("\\", "/")
+        if relativa and not relativa.startswith(".."):
+            return relativa
+    except ValueError:
+        pass
+    return texto
+
+
+def resolver_ruta_foto(ruta: str) -> str:
+    """Devuelve una ruta legible en disco, o vacío si el archivo ya no existe."""
+    texto = str(ruta or "").replace("\\", "/").strip()
+    if not texto or texto.casefold() in {"nan", "none", "<na>"}:
+        return ""
+    candidatos = []
+    if os.path.isabs(texto) or (len(texto) > 2 and texto[1] == ":"):
+        candidatos.append(texto)
+    else:
+        candidatos.append(os.path.join(persistencia.RAIZ, *texto.split("/")))
+        candidatos.append(texto.replace("/", os.sep))
+    for candidata in candidatos:
+        try:
+            if os.path.isfile(candidata):
+                return candidata.replace("\\", "/")
+        except OSError:
+            continue
+    return ""
+
+
+def _pad_rutas_fotos(rutas: list[str] | None) -> list[str]:
+    salida = fotos_vacias()
+    indice = 0
+    for ruta in rutas or []:
+        limpia = ruta_foto_persistente(ruta)
+        if not limpia:
+            continue
+        salida[indice] = limpia
+        indice += 1
+        if indice >= MAX_FOTOS:
+            break
+    return salida
+
+
 def renderizar_galeria(archivos: list) -> None:
     fotos = limitar_fotos(archivos)
     for fila in range(3):
@@ -7878,21 +8000,85 @@ def renderizar_galeria_rutas(rutas: list[str]) -> None:
                     )
 
 
+def _agregar_ruta_foto(rutas: list[str], vistos: set[str], ruta: str, *, solo_existente: bool = False) -> None:
+    texto = str(ruta or "").replace("\\", "/").strip()
+    if not texto or texto.casefold() in {"nan", "none", "<na>"}:
+        return
+    resuelta = resolver_ruta_foto(texto)
+    if solo_existente and not resuelta:
+        return
+    clave = (resuelta or ruta_foto_persistente(texto) or texto).casefold()
+    if clave in vistos:
+        return
+    vistos.add(clave)
+    rutas.append(resuelta or ruta_foto_persistente(texto) or texto)
+
+
+def _fotos_evidencias_legacy_registro(fila, dia: date | None = None) -> list[str]:
+    """Recupera fotos huérfanas en evidencias/YYYY-MM-DD/... o carpetas con sello de secuencia."""
+    dia = dia or parsear_fecha_valor(fila.get("FECHA"))
+    if not isinstance(dia, date) or not os.path.isdir(EVIDENCIAS_DIR):
+        return []
+    halladas: list[str] = []
+    vistos: set[str] = set()
+    rid = str(fila.get("ID_REGISTRO") or "").strip()
+    secuencia = numero_secuencia_actividad(fila.get("SECUENCIA"))
+    secuencia_txt = (
+        str(fila.get("SECUENCIA") or "").replace(" ", "").replace(".", "").strip()
+        if secuencia is None
+        else str(secuencia)
+    )
+    prefijos = [
+        os.path.join(EVIDENCIAS_DIR, dia.strftime("%Y-%m-%d")),
+        os.path.join(EVIDENCIAS_DIR, f"{dia.strftime('%Y-%m-%d')}_"),
+    ]
+    candidatos: list[str] = []
+    if rid:
+        candidatos.append(os.path.join(EVIDENCIAS_DIR, dia.strftime("%Y-%m-%d"), rid))
+    try:
+        for nombre in os.listdir(EVIDENCIAS_DIR):
+            ruta = os.path.join(EVIDENCIAS_DIR, nombre)
+            if not os.path.isdir(ruta):
+                continue
+            if rid and nombre == rid:
+                candidatos.append(ruta)
+            if nombre.startswith(dia.strftime("%Y-%m-%d")) and secuencia_txt and secuencia_txt in nombre.replace(" ", ""):
+                candidatos.append(ruta)
+            if nombre == dia.strftime("%Y-%m-%d"):
+                if rid:
+                    candidatos.append(os.path.join(ruta, rid))
+                candidatos.append(ruta)
+    except OSError:
+        pass
+    for carpeta in candidatos:
+        if not os.path.isdir(carpeta):
+            continue
+        try:
+            nombres = sorted(os.listdir(carpeta))
+        except OSError:
+            continue
+        for nombre in nombres:
+            ruta = os.path.join(carpeta, nombre)
+            if not os.path.isfile(ruta):
+                continue
+            if os.path.splitext(nombre)[1].lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
+                continue
+            _agregar_ruta_foto(halladas, vistos, ruta, solo_existente=True)
+        if halladas:
+            break
+    del prefijos
+    return halladas
+
+
 def rutas_fotos_fila(fila) -> list[str]:
-    rutas = []
+    rutas: list[str] = []
     vistos: set[str] = set()
     for col in COLUMNAS_FOTOS:
-        ruta = str(fila.get(col) or "").strip()
-        if ruta and ruta.lower() not in {"nan", "none"} and ruta not in vistos:
-            rutas.append(ruta)
-            vistos.add(ruta)
+        _agregar_ruta_foto(rutas, vistos, fila.get(col))
     extra = str(fila.get("FOTOS") or "").strip()
     if extra:
         for parte in extra.split("|"):
-            ruta = parte.strip()
-            if ruta and ruta.lower() not in {"nan", "none"} and ruta not in vistos:
-                rutas.append(ruta)
-                vistos.add(ruta)
+            _agregar_ruta_foto(rutas, vistos, parte)
     dia = parsear_fecha_valor(fila.get("FECHA"))
     if dia is not None:
         for ruta in fotos_evidencia_octubre_secuencia(
@@ -7900,9 +8086,9 @@ def rutas_fotos_fila(fila) -> list[str]:
             dia,
             fila.get("SECUENCIA"),
         ):
-            if ruta not in vistos:
-                rutas.append(ruta)
-                vistos.add(ruta)
+            _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
+        for ruta in _fotos_evidencias_legacy_registro(fila, dia):
+            _agregar_ruta_foto(rutas, vistos, ruta, solo_existente=True)
     return rutas
 
 
@@ -7933,8 +8119,11 @@ def carpeta_evidencia_registro(fila) -> str:
 
 def estatus_evidencia_fila(fila) -> str:
     actual = str(fila.get("EVIDENCIA") or "").strip()
-    if len(rutas_fotos_fila(fila)) >= MIN_FOTOS_COMPLETO:
+    existentes = [ruta for ruta in rutas_fotos_fila(fila) if resolver_ruta_foto(ruta)]
+    if len(existentes) >= MIN_FOTOS_COMPLETO:
         return EVIDENCIA_COMPLETA
+    if existentes:
+        return EVIDENCIA_PENDIENTE
     if actual == EVIDENCIA_COMPLETA:
         return EVIDENCIA_PENDIENTE
     return actual or EVIDENCIA_PENDIENTE
@@ -7966,7 +8155,7 @@ def campos_faltantes_registro(fila) -> list[str]:
 def anexar_fotos_a_registro(df: pd.DataFrame, idx, archivos: list) -> int:
     fila = df.loc[idx]
     rid = id_registro_fila(fila)
-    existentes = rutas_fotos_fila(fila)
+    existentes = [ruta for ruta in rutas_fotos_fila(fila) if resolver_ruta_foto(ruta)]
     disponibles = max(0, MAX_FOTOS - len(existentes))
     nuevos = limitar_fotos(archivos)[:disponibles]
     if not nuevos:
@@ -7976,17 +8165,24 @@ def anexar_fotos_a_registro(df: pd.DataFrame, idx, archivos: list) -> int:
     rutas = list(existentes)
     for archivo in nuevos:
         n = len(rutas) + 1
-        extension = os.path.splitext(getattr(archivo, "name", "") or "")[1].lower() or ".jpg"
+        contenido, extension = _comprimir_bytes_evidencia(
+            _bytes_de_archivo_subido(archivo),
+            getattr(archivo, "name", "foto.jpg"),
+        )
+        if not contenido:
+            continue
         destino = os.path.join(carpeta, f"foto_{n:02d}{extension}").replace("\\", "/")
         with open(destino, "wb") as salida:
-            salida.write(archivo.getvalue())
-        rutas.append(destino)
+            salida.write(contenido)
+        rutas.append(ruta_foto_persistente(destino))
+    pad = _pad_rutas_fotos(rutas)
     for i, col in enumerate(COLUMNAS_FOTOS):
-        df.at[idx, col] = rutas[i] if i < len(rutas) else ""
-    df.at[idx, "FOTOS"] = " | ".join(rutas)
+        df.at[idx, col] = pad[i]
+    df.at[idx, "FOTOS"] = " | ".join(ruta for ruta in pad if ruta)
     df.at[idx, "ID_REGISTRO"] = rid
-    df.at[idx, "EVIDENCIA"] = EVIDENCIA_COMPLETA if len(rutas) >= MIN_FOTOS_COMPLETO else EVIDENCIA_PENDIENTE
-    return len(nuevos)
+    df.at[idx, "EVIDENCIA"] = EVIDENCIA_COMPLETA if len([r for r in pad if r]) >= MIN_FOTOS_COMPLETO else EVIDENCIA_PENDIENTE
+    persistencia.marcar_evidencia_nueva([ruta for ruta in pad if ruta])
+    return max(0, len([r for r in pad if r]) - len(existentes))
 
 
 def render_panel_evidencia_posterior(df: pd.DataFrame, idx, *, clave: str) -> None:
@@ -8042,19 +8238,24 @@ def guardar_evidencias(fecha: date, secuencia: str, archivos: list) -> list[str]
     stamp = datetime.now().strftime("%H%M%S")
     carpeta_nombre = (
         f"{fecha.strftime('%Y-%m-%d')}_"
-        f"{secuencia.replace(' ', '').replace('.', '')}_"
+        f"{str(secuencia or '').replace(' ', '').replace('.', '')}_"
         f"{stamp}"
     )
     carpeta = os.path.join(EVIDENCIAS_DIR, carpeta_nombre)
     os.makedirs(carpeta, exist_ok=True)
 
     for i, archivo in enumerate(fotos):
-        extension = os.path.splitext(archivo.name)[1].lower() or ".jpg"
+        contenido, extension = _comprimir_bytes_evidencia(
+            _bytes_de_archivo_subido(archivo),
+            getattr(archivo, "name", f"foto_{i + 1}.jpg"),
+        )
+        if not contenido:
+            continue
         nombre = f"foto_{i + 1}{extension}"
         destino = os.path.join(carpeta, nombre)
         with open(destino, "wb") as salida:
-            salida.write(archivo.getvalue())
-        rutas[i] = os.path.join(EVIDENCIAS_DIR, carpeta_nombre, nombre).replace("\\", "/")
+            salida.write(contenido)
+        rutas[i] = ruta_foto_persistente(destino)
     persistencia.marcar_evidencia_nueva([ruta for ruta in rutas if ruta])
     return rutas
 
@@ -9647,18 +9848,56 @@ def guardar_fotos_bitacora_octubre(
     os.makedirs(carpeta, exist_ok=True)
     rutas = []
     for indice, archivo in enumerate(archivos, start=1):
-        destino = os.path.join(carpeta, _nombre_foto_bitacora(indice, getattr(archivo, "name", "foto.jpg")))
-        raiz_nombre, extension = os.path.splitext(destino)
+        contenido, extension = _comprimir_bytes_evidencia(
+            _bytes_de_archivo_subido(archivo),
+            getattr(archivo, "name", "foto.jpg"),
+        )
+        if not contenido:
+            continue
+        nombre = _nombre_foto_bitacora(indice, getattr(archivo, "name", f"foto{extension}"))
+        raiz_nombre, _ext = os.path.splitext(nombre)
+        destino = os.path.join(carpeta, f"{raiz_nombre}{extension}")
+        raiz_destino, extension_destino = os.path.splitext(destino)
         copia = 2
         while os.path.exists(destino):
-            destino = f"{raiz_nombre}_{copia}{extension}"
+            destino = f"{raiz_destino}_{copia}{extension_destino}"
             copia += 1
-        contenido = archivo.getvalue() if hasattr(archivo, "getvalue") else archivo.read()
         with open(destino, "wb") as salida:
             salida.write(contenido)
-        rutas.append(destino.replace("\\", "/"))
+        rutas.append(ruta_foto_persistente(destino))
     persistencia.marcar_evidencia_nueva(rutas)
     return rutas
+
+
+def _escribir_rutas_fotos_hoja(ws, fila_header: int, encabezados: list, fila: int, rutas: list[str] | None) -> None:
+    """Persiste la relación actividad↔fotos en FOTO 1..9 / FOTOS / EVIDENCIA."""
+    pad = _pad_rutas_fotos(rutas)
+    for indice, nombre in enumerate(COLUMNAS_FOTOS, start=1):
+        _escribir_texto_flexible_hoja(
+            ws,
+            fila_header,
+            fila,
+            nombre,
+            pad[indice - 1],
+            limpiar=True,
+        )
+    _escribir_texto_flexible_hoja(
+        ws,
+        fila_header,
+        fila,
+        "FOTOS",
+        " | ".join(ruta for ruta in pad if ruta),
+        limpiar=True,
+    )
+    total = len([ruta for ruta in pad if ruta])
+    _escribir_texto_flexible_hoja(
+        ws,
+        fila_header,
+        fila,
+        "EVIDENCIA",
+        EVIDENCIA_COMPLETA if total >= MIN_FOTOS_COMPLETO else EVIDENCIA_PENDIENTE,
+        limpiar=True,
+    )
 
 
 def _guardar_libro_bitacora(wb, destino: str) -> None:
@@ -9817,11 +10056,13 @@ def agregar_registro_bitacora_soledad(
         _escribir_texto_catalogo(
             ws, fila_header, encabezados, fila, actividad_corta, "ACTIVIDAD CORTA"
         )
+        _escribir_rutas_fotos_hoja(ws, fila_header, encabezados, fila, rutas)
         _guardar_libro_bitacora(wb, destino)
     except Exception:
         for ruta_foto in rutas:
+            absoluta = resolver_ruta_foto(ruta_foto) or ruta_foto
             try:
-                os.remove(ruta_foto)
+                os.remove(absoluta)
             except OSError:
                 pass
         raise
@@ -9835,13 +10076,14 @@ def agregar_registro_bitacora_soledad(
             sincronizar_calendario_desde_bitacora()
         except Exception:
             pass
+    rutas_persistentes = [ruta_foto_persistente(ruta) for ruta in rutas if ruta]
     return {
         "secuencia": int(secuencia),
         "fila": fila,
-        "fotos": rutas,
+        "fotos": rutas_persistentes,
         "carpeta": (
-            os.path.dirname(rutas[0]).replace("\\", "/")
-            if rutas
+            os.path.dirname(resolver_ruta_foto(rutas_persistentes[0]) or rutas_persistentes[0]).replace("\\", "/")
+            if rutas_persistentes
             else carpeta_evidencia_octubre_secuencia(cuadrilla, fecha, secuencia).replace("\\", "/")
         ),
         "df_bitacora": df_bitacora,
@@ -10296,16 +10538,23 @@ def _anexar_fotos_en_carpeta(carpeta: str, inicio: int, archivos: list) -> list[
     os.makedirs(carpeta, exist_ok=True)
     rutas = []
     for numero, archivo in enumerate(archivos or [], start=int(inicio) + 1):
-        destino = os.path.join(carpeta, _nombre_foto_bitacora(numero, getattr(archivo, "name", "foto.jpg")))
-        raiz, extension = os.path.splitext(destino)
+        contenido, extension = _comprimir_bytes_evidencia(
+            _bytes_de_archivo_subido(archivo),
+            getattr(archivo, "name", "foto.jpg"),
+        )
+        if not contenido:
+            continue
+        nombre = _nombre_foto_bitacora(numero, getattr(archivo, "name", f"foto{extension}"))
+        raiz_nombre, _ext = os.path.splitext(nombre)
+        destino = os.path.join(carpeta, f"{raiz_nombre}{extension}")
+        raiz, extension_destino = os.path.splitext(destino)
         copia = 2
         while os.path.exists(destino):
-            destino = f"{raiz}_{copia}{extension}"
+            destino = f"{raiz}_{copia}{extension_destino}"
             copia += 1
-        contenido = archivo.getvalue() if hasattr(archivo, "getvalue") else archivo.read()
         with open(destino, "wb") as salida:
             salida.write(contenido)
-        rutas.append(destino.replace("\\", "/"))
+        rutas.append(ruta_foto_persistente(destino))
     persistencia.marcar_evidencia_nueva(rutas)
     return rutas
 
@@ -12667,62 +12916,73 @@ def render_captura_actividades_campo() -> None:
     elif error_consumo:
         st.warning(error_consumo)
     else:
-        registro = construir_registro(
-            fecha=fecha,
-            secuencia=secuencia_final,
-            sector=sector_final,
-            pozo=pozo_final,
-            cuadrilla=cuadrilla,
-            equipo=equipo_final,
-            tipo_actividad=tipo_actividad_final or "",
-            actividad_corta=actividad_corta_final or "",
-            insumos=insumos,
-            descripcion=descripcion,
-            estatus=estatus,
-            fotos=guardar_evidencias(fecha, secuencia_final, archivos_foto),
-            cobertura=cobertura,
-            programado="Sí" if confirma_programa else "No",
-            porcentaje_avance=porcentaje_avance,
-            horas_ejecucion=horas_ejecucion,
+        fotos_captura = limitar_fotos(list(archivos_foto or []))
+        personal = " · ".join(
+            parte.strip()
+            for parte in [
+                str((cobertura or {}).get("mecanico_real") or ""),
+                str((cobertura or {}).get("ayudante_real") or ""),
+            ]
+            if parte.strip()
         )
-
+        rutas_fotos: list[str] = []
         try:
-            personal = " · ".join(
-                parte.strip()
-                for parte in [
-                    str((cobertura or {}).get("mecanico_real") or ""),
-                    str((cobertura or {}).get("ayudante_real") or ""),
-                ]
-                if parte.strip()
+            resultado_alta = agregar_registro_bitacora_soledad(
+                fecha,
+                cuadrilla,
+                personal,
+                captura.get("ubicacion") or pozo_final or sector_final,
+                descripcion,
+                "",
+                "",
+                fotos_captura,
+                secuencia=int(secuencia_n),
+                avance=porcentaje_avance,
+                horas=horas_ejecucion,
+                equipo=equipo_final,
+                tipo_actividad=tipo_actividad_final,
+                actividad_corta=actividad_corta_final,
+                cantidades_insumos=cantidades_columnas_de_consumos(consumos),
             )
+            rutas_fotos = list(resultado_alta.get("fotos") or [])
+        except Exception:
             try:
-                agregar_registro_bitacora_soledad(
-                    fecha,
+                rutas_fotos = guardar_fotos_bitacora_octubre(
                     cuadrilla,
-                    personal,
-                    captura.get("ubicacion") or pozo_final or sector_final,
-                    descripcion,
-                    "",
-                    "",
-                    limitar_fotos(list(archivos_foto or [])),
-                    secuencia=int(secuencia_n),
-                    avance=porcentaje_avance,
-                    horas=horas_ejecucion,
-                    equipo=equipo_final,
-                    tipo_actividad=tipo_actividad_final,
-                    actividad_corta=actividad_corta_final,
-                    cantidades_insumos=cantidades_columnas_de_consumos(consumos),
+                    fecha,
+                    int(secuencia_n),
+                    fotos_captura,
                 )
             except Exception:
-                df_existente = cargar_bitacora()
-                if df_existente.empty:
-                    df_final = pd.DataFrame([registro])
-                else:
-                    df_final = pd.concat(
-                        [df_existente, pd.DataFrame([registro])],
-                        ignore_index=True,
-                    )
-                guardar_en_excel(df_final)
+                rutas_fotos = [ruta for ruta in guardar_evidencias(fecha, secuencia_final, fotos_captura) if ruta]
+            registro = construir_registro(
+                fecha=fecha,
+                secuencia=secuencia_final,
+                sector=sector_final,
+                pozo=pozo_final,
+                cuadrilla=cuadrilla,
+                equipo=equipo_final,
+                tipo_actividad=tipo_actividad_final or "",
+                actividad_corta=actividad_corta_final or "",
+                insumos=insumos,
+                descripcion=descripcion,
+                estatus=estatus,
+                fotos=_pad_rutas_fotos(rutas_fotos),
+                cobertura=cobertura,
+                programado="Sí" if confirma_programa else "No",
+                porcentaje_avance=porcentaje_avance,
+                horas_ejecucion=horas_ejecucion,
+            )
+            df_existente = cargar_bitacora()
+            if df_existente.empty:
+                df_final = pd.DataFrame([registro])
+            else:
+                df_final = pd.concat(
+                    [df_existente, pd.DataFrame([registro])],
+                    ignore_index=True,
+                )
+            guardar_en_excel(df_final)
+        try:
             registrar_consumos_campo(
                 fecha, secuencia_final, cuadrilla, sector_final, consumos
             )
@@ -18612,39 +18872,56 @@ def _cerrar_cuadrilla_ot() -> None:
 
 
 def fotos_actividad_ot(fila, dia: date, cuadrilla: str) -> list[str]:
-    fotos = fotos_evidencia_octubre_secuencia(cuadrilla, dia, fila.get("SECUENCIA"))
+    """Une carpeta canónica, rutas del Excel y evidencias legacy; solo archivos existentes."""
+    fotos: list[str] = []
+    vistos: set[str] = set()
+    for ruta in fotos_evidencia_octubre_secuencia(cuadrilla, dia, fila.get("SECUENCIA")):
+        _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
     if fotos:
         return fotos
-    return [ruta for ruta in rutas_fotos_fila(fila) if ruta and os.path.isfile(ruta)]
+    for ruta in rutas_fotos_fila(fila):
+        _agregar_ruta_foto(fotos, vistos, ruta, solo_existente=True)
+    return fotos
 
 
 def render_grid_evidencia_actividad(fotos: list[str], *, compacta: bool = False) -> None:
+    visibles = []
+    for ruta in fotos or []:
+        resuelta = resolver_ruta_foto(ruta)
+        if resuelta:
+            visibles.append(resuelta)
     if compacta:
         st.markdown('<div class="ot-act-sec">Evidencia</div>', unsafe_allow_html=True)
-        if not fotos:
+        if not visibles:
             st.markdown(
                 '<div class="ot-act-chip vacio"><span>Sin fotografías</span></div>',
                 unsafe_allow_html=True,
             )
             return
-        st.caption(f"{len(fotos)} fotografía(s) de esta actividad.")
-        for inicio in range(0, len(fotos), 2):
+        st.caption(f"{len(visibles)} fotografía(s) de esta actividad.")
+        for inicio in range(0, len(visibles), 2):
             columnas = st.columns(2, gap="small")
-            for col, ruta in zip(columnas, fotos[inicio : inicio + 2]):
+            for col, ruta in zip(columnas, visibles[inicio : inicio + 2]):
                 with col:
-                    st.image(ruta, width="stretch")
+                    try:
+                        st.image(ruta, width="stretch")
+                    except Exception:
+                        st.caption(f"No se pudo mostrar {os.path.basename(ruta)}")
                     st.caption(os.path.basename(ruta))
         return
     st.markdown("**Evidencia fotográfica**")
-    if not fotos:
+    if not visibles:
         st.caption("Sin fotografías para esta secuencia.")
         return
-    st.caption(f"{len(fotos)} fotografía(s) de esta actividad.")
-    for inicio in range(0, len(fotos), 3):
+    st.caption(f"{len(visibles)} fotografía(s) de esta actividad.")
+    for inicio in range(0, len(visibles), 3):
         columnas = st.columns(3, gap="small")
-        for col, ruta in zip(columnas, fotos[inicio : inicio + 3]):
+        for col, ruta in zip(columnas, visibles[inicio : inicio + 3]):
             with col:
-                st.image(ruta, width="stretch")
+                try:
+                    st.image(ruta, width="stretch")
+                except Exception:
+                    st.caption(f"No se pudo mostrar {os.path.basename(ruta)}")
                 st.caption(os.path.basename(ruta))
 
 
@@ -21760,7 +22037,8 @@ def actividades_reporte_fotografico(inicio: date, fin: date) -> list[dict]:
         else:
             avance = avance_texto(fila.get("AVANCE"))
         horas = horas_texto(fila.get("HORAS DE EJECUCION"))
-        fotos = [ruta for ruta in rutas_fotos_fila(fila) if ruta and os.path.isfile(ruta)]
+        fotos = [ruta for ruta in rutas_fotos_fila(fila) if resolver_ruta_foto(ruta)]
+        fotos = [resolver_ruta_foto(ruta) for ruta in fotos]
         actividades.append(
             {
                 "fecha": dia,
@@ -21816,7 +22094,8 @@ def render_generador_reporte_fotografico(*, key_prefix: str = "foto_rep") -> Non
         "Genera el machote oficial con las actividades del periodo, "
         "ordenadas por cuadrilla: Eléctricos, Instrumentos, Mecánico 1 a 4, "
         "Montaje, Soldadura y Retro Excavadora. Las fotos quedan en filas de 3. "
-        "Al descargar el Excel o el PDF, esas fotografías se retiran del servidor. "
+        "La descarga conserva las fotografías originales en su carpeta de evidencia "
+        "para seguir viéndolas en Historial. "
         "La bitácora (fecha, pozo, actividad, insumos y estatus) se conserva."
     )
     disponibles = fechas_disponibles_operacion()
@@ -21938,8 +22217,6 @@ def render_generador_reporte_fotografico(*, key_prefix: str = "foto_rep") -> Non
     if paquete.get("cuadrilla"):
         marca += "_" + clave_cuadrilla_oficial(paquete["cuadrilla"]).replace(" ", "_")
         st.caption(f"Cuadrilla: {paquete['cuadrilla']}.")
-    fotos_rutas = tuple(paquete.get("fotos_rutas") or ())
-    aviso_key = f"{key_prefix}_liberadas"
     col_xlsx, col_pdf = st.columns(2)
     with col_xlsx:
         st.download_button(
@@ -21949,8 +22226,6 @@ def render_generador_reporte_fotografico(*, key_prefix: str = "foto_rep") -> Non
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True,
             key=f"{key_prefix}_xlsx",
-            on_click=_al_descargar_reporte_fotografico,
-            args=(fotos_rutas, aviso_key),
         )
     with col_pdf:
         st.download_button(
@@ -21960,15 +22235,11 @@ def render_generador_reporte_fotografico(*, key_prefix: str = "foto_rep") -> Non
             mime="application/pdf",
             use_container_width=True,
             key=f"{key_prefix}_pdf",
-            on_click=_al_descargar_reporte_fotografico,
-            args=(fotos_rutas, aviso_key),
         )
-    liberadas = st.session_state.get(aviso_key)
-    if liberadas:
-        st.caption(
-            f"Se retiraron {liberadas} fotografía(s) del servidor. "
-            "El archivo descargado las conserva y la bitácora no se modifica."
-        )
+    st.caption(
+        "Las fotografías de evidencia permanecen en disco y siguen visibles en Historial "
+        "después de descargar el reporte."
+    )
 
 
 @st.fragment
