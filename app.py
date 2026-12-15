@@ -8124,27 +8124,81 @@ def _markdown_chip_foto(nombre: str, meta: str, *, nueva: bool = False) -> str:
     )
 
 
-def renderizar_galeria_edicion_interactiva(
+def _items_chips_edicion(
     form_id: str,
-    guardadas: list[str],
+    ocupadas: list[str],
+    pendientes: list,
     nuevas: list | None,
-) -> tuple[list[str], list]:
-    """Galería editable: chips con X por foto y cupo hasta 9 antes de Guardar."""
-    ocupadas = list(guardadas[:MAX_FOTOS])
-    huecos = max(0, MAX_FOTOS - len(ocupadas))
-    pendientes = _nuevas_fotos_efectivas_edicion(form_id, nuevas, huecos)
+) -> list[dict]:
+    items: list[dict] = []
+    for ruta in ocupadas:
+        nombre = os.path.basename(ruta) or "foto.jpg"
+        resuelta = resolver_ruta_foto(ruta) or (ruta if ruta and os.path.exists(ruta) else "")
+        meta = _texto_tamano_foto(resuelta) or "guardada"
+        firma = hashlib.sha1(
+            f"{form_id}|{ruta}".encode("utf-8", errors="ignore")
+        ).hexdigest()[:10]
+        items.append(
+            {
+                "tipo": "keep",
+                "ref": ruta,
+                "nombre": nombre,
+                "meta": meta,
+                "clave": firma,
+                "nueva": False,
+            }
+        )
+    for archivo in pendientes:
+        indice_uploader = next(
+            (
+                i
+                for i, cand in enumerate(limitar_fotos(nuevas))
+                if cand is archivo
+                or (
+                    getattr(cand, "name", None) == getattr(archivo, "name", None)
+                    and getattr(cand, "size", None) == getattr(archivo, "size", None)
+                )
+            ),
+            0,
+        )
+        nombre = str(getattr(archivo, "name", None) or f"foto_{indice_uploader + 1}.jpg")
+        meta = _texto_tamano_foto(getattr(archivo, "size", 0)) or "nueva"
+        aid = _id_archivo_foto_nueva(archivo, indice_uploader)
+        items.append(
+            {
+                "tipo": "new",
+                "ref": archivo,
+                "nombre": nombre,
+                "meta": meta,
+                "clave": aid,
+                "nueva": True,
+            }
+        )
+    return items
+
+
+def _render_chips_edicion(
+    form_id: str,
+    ocupadas: list[str],
+    pendientes: list,
+    nuevas: list | None,
+    *,
+    clave_sufijo: str = "",
+) -> None:
+    """Chips oscuros con ✕ por foto (guardadas y/o nuevas)."""
     total = len(ocupadas) + len(pendientes)
     libres = max(0, MAX_FOTOS - total)
     st.caption(
         f"**{total} de {MAX_FOTOS}** · {len(ocupadas)} guardada(s) · "
         f"{len(pendientes)} nueva(s) · {libres} libre(s)."
     )
+    sufijo = clave_sufijo or "main"
     if ocupadas or pendientes:
         acciones = st.columns([1.35, 1, 1.4])
         with acciones[0]:
             if ocupadas and st.button(
                 "Quitar todas las guardadas",
-                key=f"rev_ev_quitar_todas_{form_id}",
+                key=f"rev_ev_quitar_todas_{form_id}_{sufijo}",
                 use_container_width=True,
             ):
                 _descartar_todas_fotos_guardadas_edicion(form_id)
@@ -8152,7 +8206,7 @@ def renderizar_galeria_edicion_interactiva(
         with acciones[1]:
             if pendientes and st.button(
                 "Quitar nuevas",
-                key=f"rev_ev_quitar_nuevas_{form_id}",
+                key=f"rev_ev_quitar_nuevas_{form_id}_{sufijo}",
                 use_container_width=True,
                 help="Descarta las fotografías recién seleccionadas en Cargar fotografías.",
             ):
@@ -8165,86 +8219,47 @@ def renderizar_galeria_edicion_interactiva(
                 ) | ids
                 st.rerun()
 
-    if ocupadas or pendientes:
-        st.markdown("**Fotografías en el registro**")
-        items: list[dict] = []
-        for ruta in ocupadas:
-            nombre = os.path.basename(ruta) or "foto.jpg"
-            resuelta = resolver_ruta_foto(ruta) or (ruta if ruta and os.path.exists(ruta) else "")
-            meta = _texto_tamano_foto(resuelta) or "guardada"
-            firma = hashlib.sha1(
-                f"{form_id}|{ruta}".encode("utf-8", errors="ignore")
-            ).hexdigest()[:10]
-            items.append(
-                {
-                    "tipo": "keep",
-                    "ref": ruta,
-                    "nombre": nombre,
-                    "meta": meta,
-                    "clave": firma,
-                    "nueva": False,
-                }
-            )
-        for archivo in pendientes:
-            indice_uploader = next(
-                (
-                    i
-                    for i, cand in enumerate(limitar_fotos(nuevas))
-                    if cand is archivo
-                    or (
-                        getattr(cand, "name", None) == getattr(archivo, "name", None)
-                        and getattr(cand, "size", None) == getattr(archivo, "size", None)
+    if not (ocupadas or pendientes):
+        st.caption("Todavía no hay fotografías en este registro.")
+        return
+
+    st.markdown("**Fotografías en el registro** *(✕ quita del cupo antes de Guardar)*")
+    items = _items_chips_edicion(form_id, ocupadas, pendientes, nuevas)
+    for inicio in range(0, len(items), 3):
+        columnas = st.columns(3, gap="small")
+        for col, item in zip(columnas, items[inicio : inicio + 3]):
+            tipo = item["tipo"]
+            ref = item["ref"]
+            nombre = item["nombre"]
+            meta = item["meta"]
+            clave = item["clave"]
+            es_nueva = item["nueva"]
+            with col:
+                chip, boton = st.columns([5.2, 0.8], gap="small")
+                with chip:
+                    st.markdown(
+                        _markdown_chip_foto(nombre, meta, nueva=es_nueva),
+                        unsafe_allow_html=True,
                     )
-                ),
-                0,
-            )
-            nombre = str(getattr(archivo, "name", None) or f"foto_{indice_uploader + 1}.jpg")
-            meta = _texto_tamano_foto(getattr(archivo, "size", 0)) or "nueva"
-            aid = _id_archivo_foto_nueva(archivo, indice_uploader)
-            items.append(
-                {
-                    "tipo": "new",
-                    "ref": archivo,
-                    "nombre": nombre,
-                    "meta": meta,
-                    "clave": aid,
-                    "nueva": True,
-                }
-            )
+                with boton:
+                    if st.button(
+                        "✕",
+                        key=f"rev_ev_x_{tipo}_{form_id}_{sufijo}_{clave}",
+                        help=f"Quitar {nombre}",
+                        use_container_width=True,
+                    ):
+                        if tipo == "keep":
+                            _descartar_foto_guardada_edicion(form_id, ref)
+                        else:
+                            actuales = set(
+                                st.session_state.get(f"rev_ev_drop_new_{form_id}") or set()
+                            )
+                            actuales.add(clave)
+                            st.session_state[f"rev_ev_drop_new_{form_id}"] = actuales
+                        st.rerun()
 
-        for inicio in range(0, len(items), 3):
-            columnas = st.columns(3, gap="small")
-            for col, item in zip(columnas, items[inicio : inicio + 3]):
-                tipo = item["tipo"]
-                ref = item["ref"]
-                nombre = item["nombre"]
-                meta = item["meta"]
-                clave = item["clave"]
-                es_nueva = item["nueva"]
-                with col:
-                    chip, boton = st.columns([5.2, 0.8], gap="small")
-                    with chip:
-                        st.markdown(
-                            _markdown_chip_foto(nombre, meta, nueva=es_nueva),
-                            unsafe_allow_html=True,
-                        )
-                    with boton:
-                        if st.button(
-                            "✕",
-                            key=f"rev_ev_x_{tipo}_{form_id}_{clave}",
-                            help=f"Quitar {nombre}",
-                            use_container_width=True,
-                        ):
-                            if tipo == "keep":
-                                _descartar_foto_guardada_edicion(form_id, ref)
-                            else:
-                                actuales = set(
-                                    st.session_state.get(f"rev_ev_drop_new_{form_id}") or set()
-                                )
-                                actuales.add(clave)
-                                st.session_state[f"rev_ev_drop_new_{form_id}"] = actuales
-                            st.rerun()
 
+def _render_preview_edicion(ocupadas: list[str], pendientes: list) -> None:
     if ocupadas or pendientes:
         st.caption("Vista previa")
     for fila_foto in range(3):
@@ -8273,6 +8288,31 @@ def renderizar_galeria_edicion_interactiva(
                         f'<div class="foto-vacia">Foto {indice + 1}</div>',
                         unsafe_allow_html=True,
                     )
+
+
+def renderizar_galeria_edicion_interactiva(
+    form_id: str,
+    guardadas: list[str],
+    nuevas: list | None,
+    *,
+    mostrar_chips: bool = True,
+    mostrar_preview: bool = True,
+    clave_sufijo: str = "",
+) -> tuple[list[str], list]:
+    """Galería editable: chips con X por foto y cupo hasta 9 antes de Guardar."""
+    ocupadas = list(guardadas[:MAX_FOTOS])
+    huecos = max(0, MAX_FOTOS - len(ocupadas))
+    pendientes = _nuevas_fotos_efectivas_edicion(form_id, nuevas, huecos)
+    if mostrar_chips:
+        _render_chips_edicion(
+            form_id,
+            ocupadas,
+            pendientes,
+            nuevas,
+            clave_sufijo=clave_sufijo or "full",
+        )
+    if mostrar_preview:
+        _render_preview_edicion(ocupadas, pendientes)
     return ocupadas, pendientes
 
 
@@ -14407,11 +14447,16 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
             "Hasta 9 imágenes por actividad. Quita con ✕ las fotos ya cargadas para liberar cupo; "
             "al pulsar Guardar se borran las descartadas y quedan solo las que conserves más las nuevas."
         )
-        if huecos_foto <= 0 and fotos_guardadas:
+        # 1) Chips + ✕ de lo ya guardado ANTES del uploader (visible con cupo lleno).
+        ocupadas_previas = list(fotos_guardadas[:MAX_FOTOS])
+        _render_chips_edicion(form_id, ocupadas_previas, [], [], clave_sufijo="keep")
+        huecos_foto = max(0, MAX_FOTOS - len(ocupadas_previas))
+        if huecos_foto <= 0 and ocupadas_previas:
             st.info(
                 f"Este registro ya tiene {MAX_FOTOS} fotografías. Usa ✕ en cada archivo "
                 "(o «Quitar todas las guardadas») para liberar espacio antes de cargar más."
             )
+        # 2) Uploader de nuevas.
         archivos_foto = st.file_uploader(
             "Cargar fotografías",
             type=["png", "jpg", "jpeg", "webp"],
@@ -14426,13 +14471,23 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         elif archivos_foto and len(limitar_fotos(archivos_foto)) > huecos_foto:
             st.warning(
                 f"Solo se agregarán las primeras {huecos_foto} imágenes nuevas. "
-                f"Quedan {len(fotos_guardadas)} guardada(s) en el registro."
+                f"Quedan {len(ocupadas_previas)} guardada(s) en el registro."
             )
-        fotos_guardadas, fotos_nuevas_efectivas = renderizar_galeria_edicion_interactiva(
-            form_id,
-            fotos_guardadas,
-            archivos_foto,
+        # 3) Nuevas efectivas + vista previa conjunta.
+        fotos_guardadas = list(ocupadas_previas)
+        fotos_nuevas_efectivas = _nuevas_fotos_efectivas_edicion(
+            form_id, archivos_foto, huecos_foto
         )
+        if fotos_nuevas_efectivas:
+            st.markdown("**Nuevas a agregar al Guardar**")
+            _render_chips_edicion(
+                form_id,
+                [],
+                fotos_nuevas_efectivas,
+                archivos_foto,
+                clave_sufijo="new",
+            )
+        _render_preview_edicion(fotos_guardadas, fotos_nuevas_efectivas)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
 
     st.markdown("---")
