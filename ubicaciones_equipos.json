@@ -4999,6 +4999,22 @@
         "PSN-356",
         "PSN 356"
       ]
+    },
+    "PS559": {
+      "id": "PS559",
+      "nombre": "PS559",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS-559",
+        "PS 559"
+      ]
     }
   },
   "cambios_equipo": [
