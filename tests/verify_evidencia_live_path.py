@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Verify the on-disk app.py Edición path exposes remove-chips (not main's old UI)."""
+"""Verify the on-disk app.py Edición path exposes Eliminar and stable per-record keep state."""
 from __future__ import annotations
 
 import ast
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -14,43 +15,35 @@ APP = ROOT / "app.py"
 def main() -> int:
     text = APP.read_text(encoding="utf-8")
     ast.parse(text)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
     branch = subprocess.check_output(
-        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-        cwd=ROOT,
-        text=True,
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True
     ).strip()
     commit = subprocess.check_output(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=ROOT,
-        text=True,
+        ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True
     ).strip()
 
+    idx = text.find("def render_edicion_registro_bitacora")
+    chunk = text[idx : idx + 20000] if idx >= 0 else ""
+
     checks = {
-        "has_eliminar_button": 'st.button(\n                            "Eliminar"' in text
-        or '"Eliminar"' in text and "rev_ev_eliminar_" in text,
-        "has_eliminar_todas": "Eliminar todas las fotos" in text,
+        "has_build_banner": "BUILD-ELIMINAR" in chunk,
+        "has_eliminar_todas": "Eliminar todas las fotos" in chunk,
+        "has_eliminar_btn_key": "rev_ev_eliminar_idx_" in chunk,
+        "evidencia_before_insumos": chunk.find("Evidencia fotográfica") < chunk.find(
+            "Insumos utilizados"
+        ),
+        "stable_keep_key": "_clave_estado_fotos_registro" in text,
         "no_old_replace_warning": "Las nuevas no reemplazan a las guardadas" not in text,
         "no_old_full_caption": "Se conservan al guardar; no se agregan más" not in text,
-        "edit_persists_discards": "persistir_fotos_edicion_registro" in text,
-        "edit_discards_one": "_descartar_foto_guardada_edicion" in text,
+        "persist_on_guardar": "persistir_fotos_edicion_registro" in chunk,
     }
-
-    idx = text.find("def render_edicion_registro_bitacora")
-    chunk = text[idx : idx + 16000] if idx >= 0 else ""
-    checks["edit_fn_found"] = idx >= 0
-    checks["edit_has_eliminar_under_photos"] = (
-        'key=f"rev_ev_eliminar_{form_id}_{firma}"' in chunk
-        or "rev_ev_eliminar_" in chunk
-    )
-    checks["edit_has_eliminar_todas"] = "Eliminar todas las fotos" in chunk
-    checks["edit_no_old_replace_warning"] = (
-        "Las nuevas no reemplazan a las guardadas" not in chunk
-    )
 
     print(f"cwd={ROOT}")
     print(f"branch={branch}")
     print(f"commit={commit}")
+    print(f"app_sha256_16={digest}")
     print(f"app={APP} bytes={APP.stat().st_size}")
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():
@@ -58,11 +51,8 @@ def main() -> int:
     if failed:
         print("FAILED:", ", ".join(failed))
         return 1
-    print("LIVE PATH OK — Eliminar / Eliminar todas are in the Edición evidencia path.")
-    print(
-        "Litmus in UI: buttons «Eliminar» under each saved photo + «Eliminar todas las fotos»; "
-        "must NOT show «Las nuevas no reemplazan a las guardadas»."
-    )
+    print("LIVE PATH OK")
+    print("Litmus: banner BUILD-ELIMINAR + Eliminar under each photo, above Insumos.")
     return 0
 
 

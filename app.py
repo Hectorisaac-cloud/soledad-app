@@ -8045,43 +8045,83 @@ def _id_archivo_foto_nueva(archivo, indice: int) -> str:
     return f"{indice}:{nombre}:{tamano}"
 
 
+def _clave_estado_fotos_registro(idx) -> str:
+    """Estado de fotos por registro (estable; no depende de _rev_ver/form_id)."""
+    return f"rev_ev_reg_{idx}"
+
+
 def _sembrar_fotos_edicion(form_id: str, idx, rutas: list[str]) -> None:
-    """Reinicia el estado de conservación solo al cambiar de registro/versión."""
-    clave_idx = f"rev_ev_idx_{form_id}"
-    if st.session_state.get(clave_idx) == idx:
+    """Siembra keep-list al abrir el registro; no la regenera tras Eliminar."""
+    del form_id  # la clave estable es el índice del registro
+    clave = _clave_estado_fotos_registro(idx)
+    clave_sembrado = f"{clave}_sembrado"
+    if st.session_state.get(clave_sembrado) == True and f"{clave}_keep" in st.session_state:
         return
-    st.session_state[clave_idx] = idx
-    st.session_state[f"rev_ev_keep_{form_id}"] = [
+    st.session_state[clave_sembrado] = True
+    st.session_state[f"{clave}_keep"] = [
         ruta_foto_persistente(ruta) or str(ruta).replace("\\", "/")
         for ruta in (rutas or [])[:MAX_FOTOS]
         if str(ruta or "").strip()
     ]
-    st.session_state[f"rev_ev_drop_new_{form_id}"] = set()
+    st.session_state[f"{clave}_drop_new"] = set()
 
 
-def _fotos_conservadas_edicion(form_id: str) -> list[str]:
+def _fotos_conservadas_edicion(form_id: str = "", idx=None) -> list[str]:
+    if idx is None and form_id:
+        # Compat: algunos callers antiguos pasan solo form_id "rev{idx}_{ver}".
+        texto = str(form_id)
+        if texto.startswith("rev"):
+            nucleo = texto[3:]
+            idx = nucleo.rsplit("_", 1)[0]
+            try:
+                idx = int(idx)
+            except (TypeError, ValueError):
+                idx = nucleo
+    clave = _clave_estado_fotos_registro(idx)
     return [
         str(ruta).replace("\\", "/")
-        for ruta in (st.session_state.get(f"rev_ev_keep_{form_id}") or [])
+        for ruta in (st.session_state.get(f"{clave}_keep") or [])
         if str(ruta or "").strip()
     ][:MAX_FOTOS]
 
 
-def _descartar_foto_guardada_edicion(form_id: str, ruta: str) -> None:
+def _descartar_foto_guardada_edicion(form_id: str = "", ruta: str = "", idx=None) -> None:
+    if idx is None and form_id:
+        return _descartar_foto_guardada_edicion(idx=_idx_desde_form_id(form_id), ruta=ruta)
+    clave = _clave_estado_fotos_registro(idx)
     objetivo = _clave_foto_edicion(ruta)
-    st.session_state[f"rev_ev_keep_{form_id}"] = [
+    nombre_obj = os.path.basename(str(ruta or "")).casefold()
+    st.session_state[f"{clave}_keep"] = [
         actual
-        for actual in _fotos_conservadas_edicion(form_id)
+        for actual in _fotos_conservadas_edicion(idx=idx)
         if _clave_foto_edicion(actual) != objetivo
+        and os.path.basename(str(actual or "")).casefold() != nombre_obj
     ]
 
 
-def _descartar_todas_fotos_guardadas_edicion(form_id: str) -> None:
-    st.session_state[f"rev_ev_keep_{form_id}"] = []
+def _descartar_todas_fotos_guardadas_edicion(form_id: str = "", idx=None) -> None:
+    if idx is None and form_id:
+        idx = _idx_desde_form_id(form_id)
+    clave = _clave_estado_fotos_registro(idx)
+    st.session_state[f"{clave}_keep"] = []
 
 
-def _nuevas_fotos_efectivas_edicion(form_id: str, archivos: list | None, huecos: int) -> list:
-    descartadas = set(st.session_state.get(f"rev_ev_drop_new_{form_id}") or set())
+def _idx_desde_form_id(form_id: str):
+    texto = str(form_id or "")
+    if texto.startswith("rev"):
+        nucleo = texto[3:].rsplit("_", 1)[0]
+        try:
+            return int(nucleo)
+        except (TypeError, ValueError):
+            return nucleo
+    return texto
+
+
+def _nuevas_fotos_efectivas_edicion(form_id: str, archivos: list | None, huecos: int, idx=None) -> list:
+    if idx is None:
+        idx = _idx_desde_form_id(form_id)
+    clave = _clave_estado_fotos_registro(idx)
+    descartadas = set(st.session_state.get(f"{clave}_drop_new") or set())
     efectivas = []
     for indice, archivo in enumerate(limitar_fotos(archivos)):
         if _id_archivo_foto_nueva(archivo, indice) in descartadas:
@@ -8090,6 +8130,12 @@ def _nuevas_fotos_efectivas_edicion(form_id: str, archivos: list | None, huecos:
         if len(efectivas) >= max(0, int(huecos)):
             break
     return efectivas
+
+
+def _limpiar_estado_fotos_edicion(idx) -> None:
+    clave = _clave_estado_fotos_registro(idx)
+    for sufijo in ("_sembrado", "_keep", "_drop_new"):
+        st.session_state.pop(f"{clave}{sufijo}", None)
 
 
 def _texto_tamano_foto(bytes_o_ruta) -> str:
@@ -8201,7 +8247,7 @@ def _render_chips_edicion(
                 key=f"rev_ev_quitar_todas_{form_id}_{sufijo}",
                 use_container_width=True,
             ):
-                _descartar_todas_fotos_guardadas_edicion(form_id)
+                _descartar_todas_fotos_guardadas_edicion(form_id=form_id)
                 st.rerun()
         with acciones[1]:
             if pendientes and st.button(
@@ -8210,12 +8256,14 @@ def _render_chips_edicion(
                 use_container_width=True,
                 help="Descarta las fotografías recién seleccionadas en Cargar fotografías.",
             ):
+                idx_reg = _idx_desde_form_id(form_id)
+                clave = _clave_estado_fotos_registro(idx_reg)
                 ids = {
                     _id_archivo_foto_nueva(archivo, indice)
                     for indice, archivo in enumerate(limitar_fotos(nuevas))
                 }
-                st.session_state[f"rev_ev_drop_new_{form_id}"] = set(
-                    st.session_state.get(f"rev_ev_drop_new_{form_id}") or set()
+                st.session_state[f"{clave}_drop_new"] = set(
+                    st.session_state.get(f"{clave}_drop_new") or set()
                 ) | ids
                 st.rerun()
 
@@ -8242,21 +8290,23 @@ def _render_chips_edicion(
                         unsafe_allow_html=True,
                     )
                 with boton:
-                    if st.button(
-                        "✕",
-                        key=f"rev_ev_x_{tipo}_{form_id}_{sufijo}_{clave}",
-                        help=f"Quitar {nombre}",
-                        use_container_width=True,
-                    ):
-                        if tipo == "keep":
-                            _descartar_foto_guardada_edicion(form_id, ref)
-                        else:
-                            actuales = set(
-                                st.session_state.get(f"rev_ev_drop_new_{form_id}") or set()
-                            )
-                            actuales.add(clave)
-                            st.session_state[f"rev_ev_drop_new_{form_id}"] = actuales
-                        st.rerun()
+                        if st.button(
+                            "✕",
+                            key=f"rev_ev_x_{tipo}_{form_id}_{sufijo}_{clave}",
+                            help=f"Quitar {nombre}",
+                            use_container_width=True,
+                        ):
+                            if tipo == "keep":
+                                _descartar_foto_guardada_edicion(form_id=form_id, ruta=ref)
+                            else:
+                                idx_reg = _idx_desde_form_id(form_id)
+                                clave_estado = _clave_estado_fotos_registro(idx_reg)
+                                actuales = set(
+                                    st.session_state.get(f"{clave_estado}_drop_new") or set()
+                                )
+                                actuales.add(clave)
+                                st.session_state[f"{clave_estado}_drop_new"] = actuales
+                            st.rerun()
 
 
 def _render_preview_edicion(ocupadas: list[str], pendientes: list) -> None:
@@ -14423,32 +14473,27 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
             persist_state="session",
         )
 
-    st.markdown("")
-    st.markdown('<div class="section-title">🛢️ Insumos utilizados</div>', unsafe_allow_html=True)
-    st.caption(
-        "Activa solo los insumos que aplican. El origen — PJP4 (Propio) u OPS (Cliente) — es obligatorio. "
-        "En un componente rotativo también se registra la condición de la pieza instalada y el destino de la retirada."
-    )
-    _sembrar_insumos_edicion(form_id, asignacion)
-    insumos = renderizar_insumos(form_id)
-    consumos = list(insumos.get("_consumos") or [])
-
     fotos_iniciales = rutas_fotos_fila(fila)[:MAX_FOTOS] if con_evidencia else []
     if con_evidencia:
         _sembrar_fotos_edicion(form_id, idx, fotos_iniciales)
-    fotos_guardadas = _fotos_conservadas_edicion(form_id) if con_evidencia else []
+    fotos_guardadas = _fotos_conservadas_edicion(idx=idx) if con_evidencia else []
     huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
     archivos_foto = []
     fotos_nuevas_efectivas: list = []
     if con_evidencia:
+        # Evidencia ANTES de insumos: los botones Eliminar quedan arriba, visibles de inmediato.
         st.markdown("---")
         st.markdown('<div class="section-title">📷 Evidencia fotográfica</div>', unsafe_allow_html=True)
-        st.caption(
-            "Hasta 9 imágenes por actividad. Usa **Eliminar** / **Eliminar todas las fotos** para "
-            "liberar espacios; al pulsar Guardar se borran del disco las quitadas y quedan las que conserves "
-            "más las nuevas de «Cargar fotografías»."
+        st.info(
+            f"BUILD-ELIMINAR · registro {idx} · "
+            "Cada foto tiene botón **Eliminar**; también **Eliminar todas las fotos**. "
+            "Al quitar una, baja el contador y puedes cargar otra en «Cargar fotografías»."
         )
-        fotos_guardadas = _fotos_conservadas_edicion(form_id)
+        st.caption(
+            "Hasta 9 imágenes. Eliminar libera el cupo al instante (antes de Guardar). "
+            "Guardar aplica el borrado en disco y deja solo las que conserves + las nuevas."
+        )
+        fotos_guardadas = _fotos_conservadas_edicion(idx=idx)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
         st.markdown(
             f"**{len(fotos_guardadas)} de {MAX_FOTOS}** ocupados · "
@@ -14457,11 +14502,11 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         if fotos_guardadas:
             if st.button(
                 "🗑️ Eliminar todas las fotos",
-                key=f"rev_ev_eliminar_todas_{form_id}",
-                type="secondary",
+                key=f"rev_ev_eliminar_todas_idx_{idx}",
+                type="primary",
                 use_container_width=True,
             ):
-                _descartar_todas_fotos_guardadas_edicion(form_id)
+                _descartar_todas_fotos_guardadas_edicion(idx=idx)
                 st.rerun()
             for fila_foto in range(3):
                 columnas = st.columns(3, gap="small")
@@ -14480,8 +14525,8 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
                         ruta if ruta and os.path.exists(ruta) else ""
                     )
                     firma = hashlib.sha1(
-                        f"{form_id}|{ruta}".encode("utf-8", errors="ignore")
-                    ).hexdigest()[:10]
+                        f"{idx}|{ruta}".encode("utf-8", errors="ignore")
+                    ).hexdigest()[:12]
                     with col:
                         if resuelta:
                             st.image(resuelta, use_container_width=True)
@@ -14493,30 +14538,28 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
                         st.caption(f"{indice + 1}. {nombre}")
                         if st.button(
                             "Eliminar",
-                            key=f"rev_ev_eliminar_{form_id}_{firma}",
+                            key=f"rev_ev_eliminar_idx_{idx}_{firma}_{indice}",
                             use_container_width=True,
                             type="primary",
                         ):
-                            _descartar_foto_guardada_edicion(form_id, ruta)
+                            _descartar_foto_guardada_edicion(ruta=ruta, idx=idx)
                             st.rerun()
         else:
-            st.caption("No hay fotografías guardadas en este registro. Puedes cargar hasta 9.")
+            st.success("Cupo libre: no hay fotos guardadas. Puedes cargar hasta 9.")
 
-        # Recalcular cupo DESPUÉS de posibles eliminaciones en session_state.
-        fotos_guardadas = _fotos_conservadas_edicion(form_id)
+        fotos_guardadas = _fotos_conservadas_edicion(idx=idx)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
         archivos_foto = st.file_uploader(
             "Cargar fotografías",
             type=["png", "jpg", "jpeg", "webp"],
             accept_multiple_files=True,
-            key=f"rev_fotos_{form_id}",
+            key=f"rev_fotos_idx_{idx}_{ver}",
             disabled=False,
         )
         if archivos_foto and huecos_foto <= 0:
             st.warning(
-                "Cupo lleno (9/9). Primero pulsa **Eliminar** en alguna foto guardada "
-                "(o **Eliminar todas las fotos**) para liberar espacio; las nuevas no se agregan "
-                "hasta que haya huecos."
+                "Cupo lleno (9/9). Pulsa **Eliminar** en una foto de arriba "
+                "(o **Eliminar todas las fotos**) para liberar espacio."
             )
         elif archivos_foto and len(limitar_fotos(archivos_foto)) > huecos_foto:
             st.warning(
@@ -14524,7 +14567,7 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
                 f"({len(fotos_guardadas)} guardada(s) se conservan)."
             )
         fotos_nuevas_efectivas = _nuevas_fotos_efectivas_edicion(
-            form_id, archivos_foto, huecos_foto
+            form_id, archivos_foto, huecos_foto, idx=idx
         )
         if fotos_nuevas_efectivas:
             st.caption(
@@ -14533,6 +14576,16 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
             )
             renderizar_galeria(fotos_nuevas_efectivas)
         huecos_foto = max(0, MAX_FOTOS - len(fotos_guardadas))
+
+    st.markdown("")
+    st.markdown('<div class="section-title">🛢️ Insumos utilizados</div>', unsafe_allow_html=True)
+    st.caption(
+        "Activa solo los insumos que aplican. El origen — PJP4 (Propio) u OPS (Cliente) — es obligatorio. "
+        "En un componente rotativo también se registra la condición de la pieza instalada y el destino de la retirada."
+    )
+    _sembrar_insumos_edicion(form_id, asignacion)
+    insumos = renderizar_insumos(form_id)
+    consumos = list(insumos.get("_consumos") or [])
 
     st.markdown("---")
     st.markdown('<div class="section-title">📝 Actividad</div>', unsafe_allow_html=True)
@@ -14722,9 +14775,7 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         _avisar_revision("warning", f"{texto} {resultado.get('aviso') or ''}".strip())
     else:
         _avisar_revision("success", texto)
-    st.session_state.pop(f"rev_ev_idx_{form_id}", None)
-    st.session_state.pop(f"rev_ev_keep_{form_id}", None)
-    st.session_state.pop(f"rev_ev_drop_new_{form_id}", None)
+    _limpiar_estado_fotos_edicion(idx)
     st.session_state["_rev_seleccion"] = idx
     st.rerun()
 
