@@ -10920,6 +10920,54 @@
       "tipo_insumo": "Consumible",
       "id": "a0d71b6bcc",
       "registrado": "2026-12-15 16:51"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PGA Gallo",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 16.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "a8b38f6311",
+      "registrado": "2026-12-16 15:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PGA Gallo",
+      "insumo_id": "grasa",
+      "insumo": "Grasa",
+      "cantidad": 0.2,
+      "unidad": "Kg",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "629a8c6b0f",
+      "registrado": "2026-12-16 15:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PGA Gallo",
+      "insumo_id": "filtro-de-aceite",
+      "insumo": "Filtro de aceite",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "2e133f3f5a",
+      "registrado": "2026-12-16 15:38"
     }
   ]
 }
