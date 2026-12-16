@@ -11256,6 +11256,24 @@
       "tipo_insumo": "Consumible",
       "id": "72b8766a77",
       "registrado": "2026-12-16 16:58"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PSN",
+      "insumo_id": "alternador",
+      "insumo": "Alternador",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "7dd68ae868",
+      "registrado": "2026-12-16 17:04"
     }
   ]
 }
