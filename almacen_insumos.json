@@ -11048,6 +11048,54 @@
       "tipo_insumo": "Consumible",
       "id": "e60ebbcbed",
       "registrado": "2026-12-16 15:52"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 16.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "b18ef6e3c1",
+      "registrado": "2026-12-16 15:55"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "grasa",
+      "insumo": "Grasa",
+      "cantidad": 0.2,
+      "unidad": "Kg",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "be0d12fd87",
+      "registrado": "2026-12-16 15:55"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-15",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PS Soledad",
+      "insumo_id": "filtro-de-aceite",
+      "insumo": "Filtro de aceite",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "81e3d21c65",
+      "registrado": "2026-12-16 15:55"
     }
   ]
 }
