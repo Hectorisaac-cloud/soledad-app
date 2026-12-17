@@ -11582,6 +11582,22 @@
       "tipo_insumo": "Consumible",
       "id": "7fd8fda8f8",
       "registrado": "2026-12-17 16:30"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-16",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Electricos",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "MODULO ALTRONIC \nSENSOR DE CIGUEÑAL",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "c7f98fa7c9",
+      "registrado": "2026-12-17 16:33"
     }
   ]
 }
