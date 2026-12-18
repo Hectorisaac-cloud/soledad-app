@@ -620,6 +620,8 @@ PREFIJOS_ZONA_CAPTURA = {
     "PPB": "PPB",
     "PC": "PC",
 }
+# Solo UI del desplegable Paso 1: valor interno sigue siendo "PS Soledad" / "PA Aragón" / "PGA Gallo".
+ETIQUETAS_MACRO_CAPTURA_UI = dict(PREFIJOS_ZONA_CAPTURA)
 MACRO_AOPS = "AOPS"
 MACRO_BASE = "Base PJP4"
 CLAVE_BASE_PJP4 = "BSE PJP4"
@@ -2293,6 +2295,16 @@ def opciones_macro_captura() -> list[str]:
     return macros
 
 
+def etiqueta_macro_captura_ui(valor) -> str:
+    """Etiqueta corta del desplegable (PS/PA/PGA); el valor canónico no cambia."""
+    if valor is None:
+        return ""
+    texto = str(valor).strip()
+    if not texto:
+        return texto
+    return ETIQUETAS_MACRO_CAPTURA_UI.get(texto, texto)
+
+
 def opciones_secciones_operativas() -> list[str]:
     return opciones_macro_captura()
 
@@ -2741,6 +2753,7 @@ def render_selector_ubicacion_captura(
         opciones_macro,
         index=None,
         placeholder="Paso 1: elige zona, INS, NTE, SUR u otra ubicación",
+        format_func=etiqueta_macro_captura_ui,
         key=macro_key,
         persist_state="session",
     )
