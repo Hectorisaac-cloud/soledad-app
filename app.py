@@ -14655,10 +14655,46 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
         if float(consumo.get("cantidad") or 0) > 0
     ]
     st.caption("Se guardará en la bitácora y en el reporte: " + (" · ".join(visibles) if visibles else "sin insumos."))
+    captura_previa = resolver_captura_ubicacion(nueva_ubic, nuevo_numero, tag_instalacion)
+    ubicacion_previa = captura_previa["ubicacion"]
+    equipo_igual_prev = True
+    if tag_instalacion:
+        equipo_igual_prev = _texto_comparable_bitacora(equipo_guardar) == _texto_comparable_bitacora(equipo_actual)
+    tipo_igual_prev = True
+    corta_igual_prev = True
+    if opciones_act:
+        tipo_igual_prev = _texto_comparable_bitacora(tipo_final) == _texto_comparable_bitacora(
+            texto_visible(fila.get("TIPO DE ACTIVIDAD"), "")
+        )
+        corta_igual_prev = _texto_comparable_bitacora(corta_final) == _texto_comparable_bitacora(
+            texto_visible(fila.get("ACTIVIDAD CORTA"), "")
+        )
+    hay_cambios_sin_guardar = not (
+        nueva_fecha == dia
+        and clave_cuadrilla_oficial(str(nueva_cuadrilla or "")) == clave_actual
+        and int(nueva_secuencia) == int(secuencia_actual)
+        and str(ubicacion_previa or "") == ubic_actual
+        and str(personal_guardar or "").strip() == personal_actual
+        and str(nueva_desc or "").strip() == descripcion_actual
+        and str(nuevos_coment or "").strip() == comentarios_actual
+        and equipo_igual_prev
+        and tipo_igual_prev
+        and corta_igual_prev
+        and _cantidades_edicion_equivalentes(fila, mapa_cantidades)
+        and _textos_edicion_equivalentes(fila, textos_insumo)
+        and not fotos_cambiaron
+    )
     guardar = st.button(
         "💾 Guardar Cambios en Bitácora",
         type="primary",
         key=f"rev_guardar_{form_id}",
+    )
+    # Debajo de Guardar y separado del bloque peligroso de Eliminar actividad.
+    render_descarga_reporte_fotografico_registro(
+        fila,
+        idx,
+        hay_cambios_sin_guardar=hay_cambios_sin_guardar,
+        key_prefix=f"rev_foto_ot_{form_id}",
     )
     if not guardar:
         return
@@ -14702,34 +14738,7 @@ def render_edicion_registro_bitacora(df: pd.DataFrame, idx, con_evidencia: bool 
     if opciones_act:
         cambios["tipo_actividad"] = tipo_final
         cambios["actividad_corta"] = corta_final
-    equipo_igual = True
-    if tag_instalacion:
-        equipo_igual = _texto_comparable_bitacora(equipo_guardar) == _texto_comparable_bitacora(equipo_actual)
-    tipo_igual = True
-    corta_igual = True
-    if opciones_act:
-        tipo_igual = _texto_comparable_bitacora(tipo_final) == _texto_comparable_bitacora(
-            texto_visible(fila.get("TIPO DE ACTIVIDAD"), "")
-        )
-        corta_igual = _texto_comparable_bitacora(corta_final) == _texto_comparable_bitacora(
-            texto_visible(fila.get("ACTIVIDAD CORTA"), "")
-        )
-    sin_cambios = (
-        nueva_fecha == dia
-        and clave_cuadrilla_oficial(str(nueva_cuadrilla or "")) == clave_actual
-        and int(nueva_secuencia) == int(secuencia_actual)
-        and cambios["ubicacion"] == ubic_actual
-        and str(personal_guardar or "").strip() == personal_actual
-        and str(nueva_desc or "").strip() == descripcion_actual
-        and str(nuevos_coment or "").strip() == comentarios_actual
-        and equipo_igual
-        and tipo_igual
-        and corta_igual
-        and _cantidades_edicion_equivalentes(fila, mapa_cantidades)
-        and _textos_edicion_equivalentes(fila, textos_insumo)
-        and not fotos_cambiaron
-    )
-    if sin_cambios:
+    if not hay_cambios_sin_guardar:
         st.info("No hay cambios por guardar.")
         return
     try:
@@ -22669,6 +22678,64 @@ def render_subida_evidencia_cuadrilla(*, cuadrilla_fija: str = "", key_prefix: s
             st.rerun()
 
 
+def actividad_dict_reporte_fotografico(fila, dia: date | None = None) -> dict | None:
+    """Una sola actividad/OT para el machote fotográfico (fecha+cuadrilla+secuencia)."""
+    jornada = dia
+    if not isinstance(jornada, date):
+        jornada = fila.get("_fecha") if hasattr(fila, "get") else None
+    if not isinstance(jornada, date):
+        jornada = parsear_fecha_valor(fila.get("FECHA"))
+    if not isinstance(jornada, date):
+        return None
+    cuadrilla_bruta = str(fila.get("CUADRILLA") or "").strip()
+    cuadrilla = etiqueta_cuadrilla_historial(cuadrilla_bruta)
+    secuencia = numero_secuencia_actividad(fila.get("SECUENCIA")) or 0
+    descripcion = texto_visible(
+        fila.get("DESCRIPCION DE LA ACTIVIDAD")
+        or fila.get("DESCRIPCIÓN DE LA ACTIVIDAD")
+        or fila.get("ACTIVIDAD CORTA")
+        or fila.get("TIPO DE ACTIVIDAD"),
+        "",
+    )
+    descripcion = sitios_operativos.quitar_ninguno(descripcion)
+    campos = textos_ubicacion_ot(fila)
+    ubicacion = etiqueta_ubicacion_fila(fila) or formato_ubicacion_reporte(fila)
+    if not ubicacion:
+        ubicacion = sitios_operativos.texto_ubicacion_final(
+            campos.get("pozo", ""),
+            campos.get("ubicacion", ""),
+            campos.get("equipo ubicacion", ""),
+            campos.get("sector", ""),
+        )
+    if hasattr(fila, "index") and "AVANCE %" in fila.index:
+        avance = avance_texto(fila.get("AVANCE %"))
+    else:
+        avance = avance_texto(fila.get("AVANCE"))
+    horas = horas_texto(fila.get("HORAS DE EJECUCION"))
+    seq_lookup = secuencia or fila.get("SECUENCIA")
+    fotos = [
+        resuelta
+        for ruta in fotos_actividad_ot(fila, jornada, cuadrilla_bruta, secuencia=seq_lookup)
+        for resuelta in [resolver_ruta_foto(ruta)]
+        if resuelta
+    ]
+    return {
+        "fecha": jornada,
+        "orden": orden_cuadrilla_oficial(cuadrilla)[0],
+        "secuencia": secuencia,
+        "ot": etiqueta_secuencia_consecutiva(secuencia) if secuencia else "",
+        "ubicacion": ubicacion,
+        "pozo": campos.get("pozo", ""),
+        "sector": campos.get("sector", ""),
+        "equipo": campos.get("equipo ubicacion", ""),
+        "descripcion": descripcion,
+        "avance": avance,
+        "horas": horas,
+        "cuadrilla": cuadrilla,
+        "fotos": fotos,
+    }
+
+
 def actividades_reporte_fotografico(inicio: date, fin: date) -> list[dict]:
     if fin < inicio:
         inicio, fin = fin, inicio
@@ -22680,56 +22747,133 @@ def actividades_reporte_fotografico(inicio: date, fin: date) -> list[dict]:
         dia = fila.get("_fecha")
         if not isinstance(dia, date) or dia < inicio or dia > fin:
             continue
-        cuadrilla_bruta = str(fila.get("CUADRILLA") or "").strip()
-        cuadrilla = etiqueta_cuadrilla_historial(cuadrilla_bruta)
-        secuencia = numero_secuencia_actividad(fila.get("SECUENCIA")) or 0
-        descripcion = texto_visible(
-            fila.get("DESCRIPCION DE LA ACTIVIDAD")
-            or fila.get("DESCRIPCIÓN DE LA ACTIVIDAD")
-            or fila.get("ACTIVIDAD CORTA")
-            or fila.get("TIPO DE ACTIVIDAD"),
-            "",
-        )
-        descripcion = sitios_operativos.quitar_ninguno(descripcion)
-        campos = textos_ubicacion_ot(fila)
-        ubicacion = etiqueta_ubicacion_fila(fila) or formato_ubicacion_reporte(fila)
-        if not ubicacion:
-            ubicacion = sitios_operativos.texto_ubicacion_final(
-                campos.get("pozo", ""),
-                campos.get("ubicacion", ""),
-                campos.get("equipo ubicacion", ""),
-                campos.get("sector", ""),
-            )
-        if "AVANCE %" in fila.index:
-            avance = avance_texto(fila.get("AVANCE %"))
-        else:
-            avance = avance_texto(fila.get("AVANCE"))
-        horas = horas_texto(fila.get("HORAS DE EJECUCION"))
-        seq_lookup = secuencia or fila.get("SECUENCIA")
-        fotos = [
-            resuelta
-            for ruta in fotos_actividad_ot(fila, dia, cuadrilla_bruta, secuencia=seq_lookup)
-            for resuelta in [resolver_ruta_foto(ruta)]
-            if resuelta
-        ]
-        actividades.append(
-            {
-                "fecha": dia,
-                "orden": orden_cuadrilla_oficial(cuadrilla)[0],
-                "secuencia": secuencia,
-                "ot": etiqueta_secuencia_consecutiva(secuencia) if secuencia else "",
-                "ubicacion": ubicacion,
-                "pozo": campos.get("pozo", ""),
-                "sector": campos.get("sector", ""),
-                "equipo": campos.get("equipo ubicacion", ""),
-                "descripcion": descripcion,
-                "avance": avance,
-                "horas": horas,
-                "cuadrilla": cuadrilla,
-                "fotos": fotos,
-            }
-        )
+        item = actividad_dict_reporte_fotografico(fila, dia)
+        if item:
+            actividades.append(item)
     return actividades
+
+
+def _slug_nombre_reporte_ot(texto: str, *, max_len: int = 40) -> str:
+    limpio = re.sub(r"[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_-]+", "_", str(texto or "").strip())
+    limpio = re.sub(r"_+", "_", limpio).strip("._-")
+    if not limpio:
+        return "sin_ubicacion"
+    return limpio[:max_len].rstrip("._-")
+
+
+def nombre_archivo_reporte_fotografico_ot(actividad: dict) -> str:
+    """Nombre descriptivo: fecha_cuadrilla_sec_ubicacion (sin espacios raros)."""
+    dia = actividad.get("fecha")
+    if isinstance(dia, datetime):
+        dia = dia.date()
+    fecha_txt = dia.strftime("%Y%m%d") if isinstance(dia, date) else "fecha"
+    cuad = _slug_nombre_reporte_ot(
+        clave_cuadrilla_oficial(actividad.get("cuadrilla") or "") or actividad.get("cuadrilla") or "cuadrilla",
+        max_len=28,
+    )
+    secuencia = int(actividad.get("secuencia") or 0)
+    sec = f"Sec{secuencia:02d}" if secuencia else "Sec--"
+    ubic = _slug_nombre_reporte_ot(
+        actividad.get("ubicacion") or actividad.get("pozo") or "sin_ubicacion",
+        max_len=36,
+    )
+    return f"reporte_fotografico_{fecha_txt}_{cuad}_{sec}_{ubic}"
+
+
+def render_descarga_reporte_fotografico_registro(
+    fila,
+    idx,
+    *,
+    hay_cambios_sin_guardar: bool = False,
+    key_prefix: str | None = None,
+) -> None:
+    """Expander discreto: machote fotográfico SOLO de esta OT/registro."""
+    prefijo = key_prefix or f"rev_foto_ot_{idx}"
+    actividad = actividad_dict_reporte_fotografico(fila)
+    with st.expander("📄 Descargar reporte fotográfico de esta OT", expanded=False):
+        st.caption(
+            "Genera el machote oficial únicamente con este registro "
+            "(fecha, cuadrilla y secuencia), sin el resto de la jornada."
+        )
+        if hay_cambios_sin_guardar:
+            st.warning(
+                "Hay cambios sin guardar en el formulario. "
+                "Guarda primero para que el reporte refleje la evidencia y datos actualizados."
+            )
+        if not actividad:
+            st.warning("No se pudo armar el reporte de este registro (fecha inválida).")
+            return
+        fotos = list(actividad.get("fotos") or [])
+        meta = (
+            f"{actividad['fecha'].strftime('%d/%m/%Y')} · {actividad.get('cuadrilla') or '—'} · "
+            f"{actividad.get('ot') or 'Sin sec.'} · {actividad.get('ubicacion') or 'Sin ubicación'}"
+        )
+        st.caption(meta)
+        if not fotos:
+            st.warning(
+                "Este registro no tiene fotografías guardadas en disco. "
+                "No se puede descargar un reporte vacío; carga evidencia y guarda el registro."
+            )
+            return
+        st.caption(f"{len(fotos)} fotografía(s) de esta OT listas para el machote.")
+        if st.button(
+            "Generar reporte de esta OT",
+            type="secondary",
+            key=f"{prefijo}_generar",
+            use_container_width=True,
+        ):
+            st.session_state.pop(f"{prefijo}_paquete", None)
+            generador = modulo_reporte_fotografico()
+            with st.spinner("Armando Excel y PDF de esta OT…"):
+                try:
+                    xlsx, pdf, resumen = generador.generar_reporte_fotografico([actividad])
+                except Exception as exc:
+                    st.error(f"No se pudo generar el reporte: {exc}")
+                else:
+                    st.session_state[f"{prefijo}_paquete"] = {
+                        "xlsx": xlsx,
+                        "pdf": pdf,
+                        "resumen": resumen,
+                        "nombre": nombre_archivo_reporte_fotografico_ot(actividad),
+                        "version": generador.VERSION_DISENO_PDF,
+                        "fotos": len(fotos),
+                    }
+        paquete = st.session_state.get(f"{prefijo}_paquete")
+        if not paquete:
+            return
+        generador = modulo_reporte_fotografico()
+        if paquete.get("version") != generador.VERSION_DISENO_PDF:
+            st.session_state.pop(f"{prefijo}_paquete", None)
+            st.info("El diseño del reporte se actualizó; vuelve a generar.")
+            return
+        resumen = paquete["resumen"]
+        st.success(
+            f"{resumen['actividades']} actividad · {resumen['hojas']} hoja(s) · "
+            f"{resumen['fotos']} fotografía(s)."
+        )
+        if resumen.get("omitidas"):
+            st.caption(f"{resumen['omitidas']} fotografía(s) no se pudieron insertar.")
+        nombre = paquete.get("nombre") or "reporte_fotografico_ot"
+        col_xlsx, col_pdf = st.columns(2)
+        with col_xlsx:
+            st.download_button(
+                "Descargar Excel (.xlsx)",
+                data=paquete["xlsx"],
+                file_name=f"{nombre}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key=f"{prefijo}_xlsx",
+            )
+        with col_pdf:
+            st.download_button(
+                "Descargar PDF",
+                data=paquete["pdf"],
+                file_name=f"{nombre}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                key=f"{prefijo}_pdf",
+            )
+        st.caption("Solo incluye esta OT; las fotos originales permanecen en la carpeta de evidencia.")
 
 
 def modulo_reporte_fotografico():
