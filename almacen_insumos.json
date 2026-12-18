@@ -11854,6 +11854,22 @@
       "tipo_insumo": "Consumible",
       "id": "32ab1d907d",
       "registrado": "2026-12-18 15:49"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-17",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PC",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 4.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "e3fcfd2900",
+      "registrado": "2026-12-18 15:49"
     }
   ]
 }
