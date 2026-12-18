@@ -14,13 +14,13 @@
     "PS535": {
       "id": "PS535",
       "nombre": "PS535",
-      "zona_sector": "",
+      "zona_sector": "SUR",
       "claves": [
         "PS 535",
         "PS-535",
         "PS535"
       ],
-      "actualizado": "2026-12-18 15:17"
+      "actualizado": "2026-12-18 15:18"
     }
   }
 }
