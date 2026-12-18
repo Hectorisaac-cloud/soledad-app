@@ -10,6 +10,17 @@
         "PSN88"
       ],
       "actualizado": "2026-12-10 20:27"
+    },
+    "PS535": {
+      "id": "PS535",
+      "nombre": "PS535",
+      "zona_sector": "",
+      "claves": [
+        "PS 535",
+        "PS-535",
+        "PS535"
+      ],
+      "actualizado": "2026-12-18 15:17"
     }
   }
 }

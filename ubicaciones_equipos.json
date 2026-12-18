@@ -5015,6 +5015,22 @@
         "PS-559",
         "PS 559"
       ]
+    },
+    "PS535": {
+      "id": "PS535",
+      "nombre": "PS535",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "MCI tipo Arrow",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "2026-12-18 15:17",
+      "aliases": [
+        "PS-535",
+        "PS 535"
+      ]
     }
   },
   "cambios_equipo": [
