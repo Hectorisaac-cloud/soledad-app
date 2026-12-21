@@ -12368,6 +12368,38 @@
       "tipo_insumo": "Consumible",
       "id": "10442abcde",
       "registrado": "2026-12-21 16:15"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-18",
+      "secuencia": "Act. 9",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PSN",
+      "insumo_id": "bujias",
+      "insumo": "Bujías",
+      "cantidad": 6.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "78e3c30fd0",
+      "registrado": "2026-12-21 16:17"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-18",
+      "secuencia": "Act. 9",
+      "cuadrilla": "Mecanico 4",
+      "sector": "PSN",
+      "insumo_id": "otros",
+      "insumo": "BOBINAS",
+      "cantidad": 6.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "c85c1774b6",
+      "registrado": "2026-12-21 16:17"
     }
   ]
 }
