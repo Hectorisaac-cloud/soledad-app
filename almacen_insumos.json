@@ -12238,6 +12238,38 @@
       "tipo_insumo": "Consumible",
       "id": "2388350a8e",
       "registrado": "2026-12-21 16:06"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-18",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PGA Gallo",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "b660e276d0",
+      "registrado": "2026-12-21 16:06"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-18",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PGA Gallo",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "d9f87e9615",
+      "registrado": "2026-12-21 16:06"
     }
   ]
 }
