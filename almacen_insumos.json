@@ -11950,6 +11950,22 @@
       "tipo_insumo": "Consumible",
       "id": "40bbad2f88",
       "registrado": "2026-12-21 15:09"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-18",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PA Aragón",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "0a6c15204d",
+      "registrado": "2026-12-21 15:35"
     }
   ]
 }
