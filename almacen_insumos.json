@@ -12928,6 +12928,22 @@
       "tipo_insumo": "Consumible",
       "id": "47896d2bd7",
       "registrado": "2026-12-22 17:51"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-21",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "1 SEPARADOR DE GAS \n2 MANGUERAS DE GAS",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "441df27732",
+      "registrado": "2026-12-22 17:54"
     }
   ]
 }
