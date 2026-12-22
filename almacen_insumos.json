@@ -12912,6 +12912,22 @@
       "tipo_insumo": "Consumible",
       "id": "bef883e410",
       "registrado": "2026-12-22 17:45"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-21",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PPB",
+      "insumo_id": "bandas-c-144",
+      "insumo": "Bandas C-144",
+      "cantidad": 2.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "47896d2bd7",
+      "registrado": "2026-12-22 17:51"
     }
   ]
 }
