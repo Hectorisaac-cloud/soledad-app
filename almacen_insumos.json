@@ -12832,6 +12832,38 @@
       "tipo_insumo": "Consumible",
       "id": "1271bcd62c",
       "registrado": "2026-12-22 17:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-21",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "2069056947",
+      "registrado": "2026-12-22 17:40"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-21",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PS Soledad",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 2.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "bf0fb04a76",
+      "registrado": "2026-12-22 17:40"
     }
   ]
 }
