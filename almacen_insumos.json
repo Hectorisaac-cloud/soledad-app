@@ -12944,6 +12944,22 @@
       "tipo_insumo": "Consumible",
       "id": "441df27732",
       "registrado": "2026-12-22 17:54"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-21",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "1 REGULADOR DE ALTA PRESIÓN (FISHER)\n1 BOTELLA DE 2\"Ø\n1 NIPLE DE 3/4 CON ADAPTADOR",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "9bb68a815d",
+      "registrado": "2026-12-22 17:59"
     }
   ]
 }
