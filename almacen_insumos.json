@@ -13090,6 +13090,22 @@
       "tipo_insumo": "Consumible",
       "id": "8277122f4c",
       "registrado": "2026-12-23 16:02"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-22",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "1 PALANCA DE FRENADO O ACCIONADOR DE FRENO CON CHAVETA Y PERNO\n1 VARILLA LARGA DE ACCIONADOR DE FRENO CON CHAVETA Y PERNO\n1 VARILLA CORTA ACCIONADOR DE FRENO CON PERNO, CHAVETA Y GAVILAN ACCIONADOR DE FRENO \nRECUPERADOS DE PS559",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "dfaa7d085d",
+      "registrado": "2026-12-23 16:05"
     }
   ]
 }
