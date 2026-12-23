@@ -12994,6 +12994,22 @@
       "destino_retirada": "Enviada a Taller de Reparación",
       "id": "57b01b24ba",
       "registrado": "2026-12-23 15:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-22",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PGA Gallo",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 4.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "1f1d63f9f5",
+      "registrado": "2026-12-23 15:48"
     }
   ]
 }
