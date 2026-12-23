@@ -13058,6 +13058,38 @@
       "tipo_insumo": "Consumible",
       "id": "e91f5e0dd1",
       "registrado": "2026-12-23 15:57"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-22",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 0.75,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "b8b74e3186",
+      "registrado": "2026-12-23 16:02"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-22",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "otros",
+      "insumo": "1 VÁLVULA DE PASO 1\"\n2 NIPLES DE 1\"\n1 REGULADOR DE BAJA PRESIÓN DE 1\"\n2 NIPLES DE 3/4 \n1 CODO DE 3/4\n1 ADAPTADOR DE 1 \" A 3/4\"\nMATERIAL RECUPERADO DE ALMACEN OPS",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "8277122f4c",
+      "registrado": "2026-12-23 16:02"
     }
   ]
 }
