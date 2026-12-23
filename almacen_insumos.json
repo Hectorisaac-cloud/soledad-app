@@ -12976,6 +12976,24 @@
       "tipo_insumo": "Consumible",
       "id": "04ceb43857",
       "registrado": "2026-12-22 18:05"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-22",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 3",
+      "sector": "PA Aragón",
+      "insumo_id": "bomba-de-agua",
+      "insumo": "Bomba de agua",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "57b01b24ba",
+      "registrado": "2026-12-23 15:46"
     }
   ]
 }
