@@ -13346,6 +13346,24 @@
       "tipo_insumo": "Consumible",
       "id": "b3b8f48e6a",
       "registrado": "2026-12-24 15:13"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-23",
+      "secuencia": "Act. 7",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PPB",
+      "insumo_id": "alternador",
+      "insumo": "Alternador",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "872c3317e6",
+      "registrado": "2026-12-28 15:29"
     }
   ]
 }
