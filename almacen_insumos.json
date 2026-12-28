@@ -13412,6 +13412,38 @@
       "tipo_insumo": "Consumible",
       "id": "8db500c53e",
       "registrado": "2026-12-28 15:45"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-23",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PC",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "f373f82b11",
+      "registrado": "2026-12-28 15:59"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-23",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PC",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "d2757524ae",
+      "registrado": "2026-12-28 15:59"
     }
   ]
 }
