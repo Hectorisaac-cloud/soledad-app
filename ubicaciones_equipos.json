@@ -5031,6 +5031,22 @@
         "PS-535",
         "PS 535"
       ]
+    },
+    "PSN7": {
+      "id": "PSN7",
+      "nombre": "PSN7",
+      "zona_id": "soledad-norte",
+      "prefijo": "PSN",
+      "sector": "Soledad Norte (SN)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PSN-7",
+        "PSN 7"
+      ]
     }
   },
   "cambios_equipo": [
