@@ -13908,6 +13908,22 @@
       "tipo_insumo": "Consumible",
       "id": "d0b36df410",
       "registrado": "2026-12-28 17:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-24",
+      "secuencia": "Act. 10",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PGA Gallo",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 8.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "d1a7e40552",
+      "registrado": "2026-12-28 17:41"
     }
   ]
 }
