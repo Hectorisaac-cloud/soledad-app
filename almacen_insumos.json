@@ -14308,6 +14308,38 @@
       "tipo_insumo": "Consumible",
       "id": "a45619c380",
       "registrado": "2026-12-29 17:31"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-28",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PGA Gallo",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "37f888338a",
+      "registrado": "2026-12-29 17:38"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-28",
+      "secuencia": "Act. 8",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PGA Gallo",
+      "insumo_id": "banda-para-alternador-de-motor-arrow-modelo-a54-arrow",
+      "insumo": "BANDA PARA ALTERNADOR DE MOTOR ARROW MODELO A54 ARROW",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "1e9cb34a7c",
+      "registrado": "2026-12-29 17:38"
     }
   ]
 }
