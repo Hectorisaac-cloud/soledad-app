@@ -14500,6 +14500,22 @@
       "tipo_insumo": "Consumible",
       "id": "f4bba6f261",
       "registrado": "2026-12-29 18:28"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-28",
+      "secuencia": "Act. 4",
+      "cuadrilla": "Montaje",
+      "sector": "PSN",
+      "insumo_id": "banda-c-112",
+      "insumo": "Banda C-112",
+      "cantidad": 2.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "9b9ea8c2d5",
+      "registrado": "2026-12-29 18:31"
     }
   ]
 }
