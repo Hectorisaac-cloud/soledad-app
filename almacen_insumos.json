@@ -14484,6 +14484,22 @@
       "tipo_insumo": "Consumible",
       "id": "3574ce4c21",
       "registrado": "2026-12-29 18:26"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-28",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Montaje",
+      "sector": "PS Soledad",
+      "insumo_id": "bandas-c-270",
+      "insumo": "Bandas C-270",
+      "cantidad": 3.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "f4bba6f261",
+      "registrado": "2026-12-29 18:28"
     }
   ]
 }
