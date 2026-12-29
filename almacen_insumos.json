@@ -14548,6 +14548,22 @@
       "tipo_insumo": "Consumible",
       "id": "aa5d1c30f2",
       "registrado": "2026-12-29 21:25"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-27",
+      "secuencia": "Act. 6",
+      "cuadrilla": "Mecanico 1",
+      "sector": "PS Soledad",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 5.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "3a0ded60cd",
+      "registrado": "2026-12-29 21:27"
     }
   ]
 }
