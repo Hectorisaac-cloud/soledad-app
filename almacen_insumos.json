@@ -14660,6 +14660,40 @@
       "tipo_insumo": "Consumible",
       "id": "276991c34c",
       "registrado": "2026-12-30 16:14"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-29",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 2",
+      "sector": "AOPS",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 7.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "254cdba0d7",
+      "registrado": "2026-12-30 16:21"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-29",
+      "secuencia": "Act. 1",
+      "cuadrilla": "Mecanico 2",
+      "sector": "AOPS",
+      "insumo_id": "bomba-de-agua",
+      "insumo": "Bomba de agua",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Componente Rotativo / Reparable",
+      "condicion_instalada": "Reparado por PJP4",
+      "destino_retirada": "Enviada a Taller de Reparación",
+      "id": "0630544856",
+      "registrado": "2026-12-30 16:21"
     }
   ]
 }
