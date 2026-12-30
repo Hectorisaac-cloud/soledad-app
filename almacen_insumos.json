@@ -14694,6 +14694,22 @@
       "destino_retirada": "Enviada a Taller de Reparación",
       "id": "0630544856",
       "registrado": "2026-12-30 16:21"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-29",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Mecanico 2",
+      "sector": "PS Soledad",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 4.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "dc9d85207e",
+      "registrado": "2026-12-30 16:27"
     }
   ]
 }
