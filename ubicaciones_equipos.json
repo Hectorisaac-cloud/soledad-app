@@ -5047,6 +5047,22 @@
         "PSN-7",
         "PSN 7"
       ]
+    },
+    "PS624": {
+      "id": "PS624",
+      "nombre": "PS624",
+      "zona_id": "soledad",
+      "prefijo": "PS",
+      "sector": "Soledad (S)",
+      "equipo_mci": "",
+      "equipo_ub": "",
+      "estatus": "Operativo",
+      "notas": "",
+      "actualizado": "",
+      "aliases": [
+        "PS-624",
+        "PS 624"
+      ]
     }
   },
   "cambios_equipo": [
