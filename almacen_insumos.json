@@ -15272,6 +15272,22 @@
       "tipo_insumo": "Consumible",
       "id": "91aa4cbf28",
       "registrado": "2026-12-31 16:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-30",
+      "secuencia": "Act. 3",
+      "cuadrilla": "Montaje",
+      "sector": "PSN",
+      "insumo_id": "balero-piloto-para-toma-de-fuerza-modelo-sp111hp3",
+      "insumo": "BALERO PILOTO PARA TOMA DE FUERZA MODELO SP111HP3",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "c2a4ef63bf",
+      "registrado": "2026-12-31 16:51"
     }
   ]
 }
