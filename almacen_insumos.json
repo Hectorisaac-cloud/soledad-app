@@ -15224,6 +15224,54 @@
       "tipo_insumo": "Consumible",
       "id": "cd7861a111",
       "registrado": "2026-12-31 16:29"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-30",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Montaje",
+      "sector": "PC",
+      "insumo_id": "aceite-sae-50",
+      "insumo": "Aceite SAE 50",
+      "cantidad": 6.0,
+      "unidad": "L",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "4388c39e31",
+      "registrado": "2026-12-31 16:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-30",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Montaje",
+      "sector": "PC",
+      "insumo_id": "refrigerante",
+      "insumo": "Refrigerante",
+      "cantidad": 3.0,
+      "unidad": "L",
+      "origen": "OPS (Proporcionado por el Cliente)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "15c5311e63",
+      "registrado": "2026-12-31 16:46"
+    },
+    {
+      "tipo": "consumo",
+      "fecha": "2026-12-30",
+      "secuencia": "Act. 2",
+      "cuadrilla": "Montaje",
+      "sector": "PC",
+      "insumo_id": "balero-piloto-para-toma-de-fuerza-modelo-sp111hp3",
+      "insumo": "BALERO PILOTO PARA TOMA DE FUERZA MODELO SP111HP3",
+      "cantidad": 1.0,
+      "unidad": "Pzas",
+      "origen": "PJP4 (Propio)",
+      "origen_registro": "campo",
+      "tipo_insumo": "Consumible",
+      "id": "91aa4cbf28",
+      "registrado": "2026-12-31 16:46"
     }
   ]
 }
